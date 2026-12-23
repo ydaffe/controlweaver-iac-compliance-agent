@@ -207,3 +207,43 @@ def database_backups(resource: Resource, context: Context) -> Iterator[Hit]:
     days = resource.body.get("backup_retention_period", 0)
     if not is_unknown(days) and int(days) < 7:
         yield Hit(f"backup_retention_period is {days}")
+
+CONDITION = re.compile(r'"?Condition"?\s*[=:]\s*\{(?:[^{}]|\{[^{}]*\})*\}')
+STATEMENT = re.compile(r"\{[^{}]*\}")
+
+
+def _wildcard(text: str, field: str) -> bool:
+    return bool(re.search(rf'"?\b{field}"?\s*[=:]\s*\[?\s*\\?"\*\\?"', text))
+
+
+@rule(
+    "TF009",
+    "IAM policy allows every action on every resource",
+    Severity.CRITICAL,
+    TF,
+    [
+        "aws_iam_policy",
+        "aws_iam_role_policy",
+        "aws_iam_user_policy",
+        "aws_iam_group_policy",
+        "data.aws_iam_policy_document",
+    ],
+    "The identity holds full administrative privileges, far beyond the access needed for its "
+    "assigned tasks.",
+)
+def iam_wildcard(resource: Resource, context: Context) -> Iterator[Hit]:
+    if resource.type.startswith("data."):
+        admin = any(
+            s.get("effect", "Allow") == "Allow"
+            and "*" in as_list(s.get("actions"))
+            and "*" in as_list(s.get("resources"))
+            for s in blocks(resource.body, "statement")
+        )
+    else:
+        text = CONDITION.sub("", str(resource.body.get("policy", "")))
+        admin = any(
+            "Allow" in s and _wildcard(s, "Action") and _wildcard(s, "Resource")
+            for s in STATEMENT.findall(text)
+        )
+    if admin:
+        yield Hit('Allow statement with Action "*" and Resource "*"')

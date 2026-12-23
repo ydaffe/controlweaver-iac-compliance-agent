@@ -99,3 +99,37 @@ def test_tf008_database_backups():
     assert "TF008" in db()
     assert "TF008" in db("backup_retention_period = 1")
     assert "TF008" not in db("backup_retention_period = 14")
+
+
+def test_tf009_iam_wildcard():
+    policy = """resource "aws_iam_policy" "p" {
+  policy = jsonencode({
+    Statement = [{
+      Effect   = "%s"
+      Action   = "%s"
+      Resource = "*"
+    }]
+  })
+}
+"""
+    assert "TF009" in tf(policy % ("Allow", "*"))
+    assert "TF009" not in tf(policy % ("Deny", "*"))
+    assert "TF009" not in tf(policy % ("Allow", "s3:GetObject"))
+
+
+def test_tf009_reads_heredocs_and_policy_documents():
+    heredoc = """resource "aws_iam_role_policy" "p" {
+  policy = <<EOF
+{"Statement": [{"Effect": "Allow", "Action": ["*"], "Resource": "*"}]}
+EOF
+}
+"""
+    document = """data "aws_iam_policy_document" "p" {
+  statement {
+    actions   = ["*"]
+    resources = ["*"]
+  }
+}
+"""
+    assert "TF009" in tf(heredoc)
+    assert "TF009" in tf(document)
