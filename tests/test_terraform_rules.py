@@ -166,3 +166,10 @@ def test_tf013_eks_logging():
     assert "TF013" in eks()
     assert "TF013" in eks(extra='enabled_cluster_log_types = ["api"]')
     assert "TF013" not in eks(extra='enabled_cluster_log_types = ["api", "audit", "authenticator"]')
+
+
+def test_tf014_imdsv1():
+    vm = 'resource "aws_instance" "i" {\n ami = "ami-1"\n %s\n}\n'
+    assert "TF014" in tf(vm % "")
+    assert "TF014" not in tf(vm % 'metadata_options {\n  http_tokens = "required"\n }')
+    assert "TF014" not in tf(vm % 'metadata_options {\n  http_endpoint = "disabled"\n }')

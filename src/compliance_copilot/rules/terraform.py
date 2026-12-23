@@ -310,3 +310,22 @@ def eks_logging(resource: Resource, context: Context) -> Iterator[Hit]:
         return
     if missing := {"api", "audit", "authenticator"} - set(as_list(enabled)):
         yield Hit(f"enabled_cluster_log_types is missing {', '.join(sorted(missing))}")
+
+
+@rule(
+    "TF014",
+    "EC2 instance accepts IMDSv1",
+    Severity.HIGH,
+    TF,
+    ["aws_instance", "aws_launch_template"],
+    "The instance metadata service answers unauthenticated requests, so a request-forgery bug "
+    "in an application can steal the credentials of the instance role.",
+)
+def imdsv1(resource: Resource, context: Context) -> Iterator[Hit]:
+    options = blocks(resource.body, "metadata_options")
+    if any(o.get("http_endpoint") == "disabled" for o in options):
+        return
+    if not any(
+        o.get("http_tokens") == "required" or is_unknown(o.get("http_tokens")) for o in options
+    ):
+        yield Hit('metadata_options does not set http_tokens = "required"')
