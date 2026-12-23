@@ -36,6 +36,8 @@ def test_tf003_bucket_encryption():
     assert "TF003" in tf(BUCKET)
     assert "TF003" in tf(BUCKET + config % "AES256")
     assert "TF003" not in tf(BUCKET + config % "aws:kms")
+    by_reference = config.replace('"b"\n  rule', "aws_s3_bucket.b.id\n  rule")
+    assert "TF003" in tf(BUCKET + by_reference % "AES256")
 
 
 def test_tf004_bucket_versioning():

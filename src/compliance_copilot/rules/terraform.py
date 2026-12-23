@@ -16,6 +16,7 @@ from ..parsers.variables import is_unknown
 from .base import Context, Hit, rule
 
 TF = Platform.TERRAFORM
+SSE_CONFIG = "aws_s3_bucket_server_side_encryption_configuration"
 
 
 def on(value: Any) -> bool:
@@ -101,13 +102,10 @@ def public_acl(resource: Resource, context: Context) -> Iterator[Hit]:
     "rotate or revoke the key that protects information at rest.",
 )
 def bucket_encryption(resource: Resource, context: Context) -> Iterator[Hit]:
-    configs = [resource.body] if "server_side_encryption_configuration" in resource.body else []
-    text = str([c.get("server_side_encryption_configuration") for c in configs])
-    for other in companions(
-        resource, context, "aws_s3_bucket_server_side_encryption_configuration"
-    ):
-        text += str(other.body)
-    if "aws:kms" not in text and "${" not in text:
+    sources = [resource, *companions(resource, context, SSE_CONFIG)]
+    text = str([c for s in sources for c in blocks(s.body, "server_side_encryption_configuration")])
+    text += str([r for s in sources if s.type == SSE_CONFIG for r in blocks(s.body, "rule")])
+    if "aws:kms" not in text and "'sse_algorithm': '${" not in text:
         yield Hit("no server-side encryption configuration uses aws:kms")
 
 
