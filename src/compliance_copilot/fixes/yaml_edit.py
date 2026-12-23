@@ -19,8 +19,7 @@ def _render(value: Value) -> str:
 def _insert_line(lines: list[str], node: CommentedMap) -> int | None:
     """Where a new first-level key of `node` can go."""
     keys = list(node)
-    first_line: int
-    first_line, column = node.lc.key(keys[0])
+    first_line, column = (int(n) for n in node.lc.key(keys[0]))
     if not lines[first_line][:column].strip():
         return first_line
     if len(keys) > 1:  # the first key shares its line with a list dash
