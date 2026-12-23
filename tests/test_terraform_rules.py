@@ -141,3 +141,11 @@ def test_tf010_cloudtrail_validation():
     trail = 'resource "aws_cloudtrail" "t" {\n name = "t"\n %s\n}\n'
     assert "TF010" in tf(trail % "")
     assert "TF010" not in tf(trail % "enable_log_file_validation = true")
+
+
+def test_tf011_kms_rotation():
+    key = 'resource "aws_kms_key" "k" {\n description = "k"\n %s\n}\n'
+    assert "TF011" in tf(key % "")
+    assert "TF011" not in tf(key % "enable_key_rotation = true")
+    # Asymmetric keys do not support automatic rotation.
+    assert "TF011" not in tf(key % 'customer_master_key_spec = "RSA_2048"')

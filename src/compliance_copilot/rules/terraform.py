@@ -261,3 +261,18 @@ def iam_wildcard(resource: Resource, context: Context) -> Iterator[Hit]:
 def cloudtrail_validation(resource: Resource, context: Context) -> Iterator[Hit]:
     if off(resource.body.get("enable_log_file_validation")):
         yield Hit("enable_log_file_validation is not true")
+
+
+@rule(
+    "TF011",
+    "KMS key rotation is off",
+    Severity.MEDIUM,
+    TF,
+    ["aws_kms_key"],
+    "The same cryptographic key material is used indefinitely, so a key that leaks once stays "
+    "useful to an attacker. Key management should include rotation.",
+)
+def kms_rotation(resource: Resource, context: Context) -> Iterator[Hit]:
+    symmetric = resource.body.get("customer_master_key_spec", "SYMMETRIC_DEFAULT")
+    if symmetric == "SYMMETRIC_DEFAULT" and off(resource.body.get("enable_key_rotation")):
+        yield Hit("enable_key_rotation is not true")
