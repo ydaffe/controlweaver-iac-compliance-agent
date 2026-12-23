@@ -80,3 +80,14 @@ def test_k8s007_host_path():
 def test_k8s008_resource_limits():
     assert "K8S008" in k8s(pod())
     assert "K8S008" not in k8s(pod("resources:\n  limits: {memory: 256Mi}\n"))
+
+
+def test_k8s009_image_tag():
+    def with_image(image: str) -> set[str]:
+        return k8s(pod().replace("example.com/app:1.2.3", image))
+
+    assert "K8S009" in with_image("nginx")
+    assert "K8S009" in with_image("localhost:5000/nginx")
+    assert "K8S009" in with_image("nginx:latest")
+    assert "K8S009" not in with_image("nginx:1.27.3")
+    assert "K8S009" not in with_image("nginx@sha256:" + "a" * 64)

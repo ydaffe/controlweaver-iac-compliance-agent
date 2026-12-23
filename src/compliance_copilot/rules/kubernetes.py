@@ -172,3 +172,27 @@ def resource_limits(resource: Resource, context: Context) -> Iterator[Hit]:
     for c in containers(resource.body):
         if "memory" not in ((c.get("resources") or {}).get("limits") or {}):
             yield at(c, "resources.limits.memory is not set")
+
+
+def mutable_tag(image: str) -> bool:
+    """True when the same reference can point at different images over time."""
+    if "@sha256:" in image:
+        return False
+    tag = image.rsplit("/", 1)[-1].partition(":")[2]
+    return tag in ("", "latest")
+
+
+@rule(
+    "K8S009",
+    "Image tag can change",
+    Severity.MEDIUM,
+    K8S,
+    WORKLOADS,
+    "The same manifest can run different software from one day to the next, so the running "
+    "system no longer matches its baseline configuration.",
+)
+def image_tag(resource: Resource, context: Context) -> Iterator[Hit]:
+    for c in containers(resource.body):
+        image = str(c.get("image", ""))
+        if image and mutable_tag(image):
+            yield at(c, f"image is {image}")
