@@ -95,3 +95,19 @@ def privilege_escalation(resource: Resource, context: Context) -> Iterator[Hit]:
     for c in containers(resource.body):
         if security(c).get("allowPrivilegeEscalation") is not False:
             yield at(c, "allowPrivilegeEscalation is not false")
+
+
+@rule(
+    "K8S004",
+    "Container keeps default Linux capabilities",
+    Severity.MEDIUM,
+    K8S,
+    WORKLOADS,
+    "The container keeps kernel functions it does not use. Only essential capabilities should "
+    "be provided and everything else restricted.",
+)
+def capabilities(resource: Resource, context: Context) -> Iterator[Hit]:
+    for c in containers(resource.body):
+        dropped = (security(c).get("capabilities") or {}).get("drop") or []
+        if "ALL" not in [str(d).upper() for d in dropped]:
+            yield at(c, "capabilities.drop does not include ALL")

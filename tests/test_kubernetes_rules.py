@@ -53,3 +53,9 @@ def test_k8s002_run_as_root():
 def test_k8s003_privilege_escalation():
     assert "K8S003" in k8s(pod())
     assert "K8S003" not in k8s(pod(context("allowPrivilegeEscalation: false")))
+
+
+def test_k8s004_capabilities():
+    assert "K8S004" in k8s(pod())
+    assert "K8S004" in k8s(pod(context('capabilities: {drop: ["NET_RAW"]}')))
+    assert "K8S004" not in k8s(pod(context('capabilities: {drop: ["ALL"]}')))
