@@ -102,3 +102,8 @@ def test_k8s010_literal_secret():
     assert "K8S010" not in k8s(pod(reference))
     assert "K8S010" not in k8s(pod("env:\n- name: LOG_LEVEL\n  value: debug\n"))
     assert "s3cr3t" not in "".join(f.model_dump_json() for f in scan_text(pod(literal), "a.yaml"))
+
+
+def test_k8s011_service_account_token():
+    assert "K8S011" in k8s(pod())
+    assert "K8S011" not in k8s(pod(spec="automountServiceAccountToken: false\n"))

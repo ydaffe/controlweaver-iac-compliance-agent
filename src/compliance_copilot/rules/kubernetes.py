@@ -222,3 +222,17 @@ def literal_secret(resource: Resource, context: Context) -> Iterator[Hit]:
                     part=f"container/{c.get('name', 'unnamed')}/env/{env['name']}",
                     line=env.lc.line + 1 if hasattr(env, "lc") else None,
                 )
+
+
+@rule(
+    "K8S011",
+    "Service account token is mounted automatically",
+    Severity.LOW,
+    K8S,
+    WORKLOADS,
+    "Every container receives a credential for the Kubernetes API even when the application "
+    "never uses it, which is more access than its task requires.",
+)
+def service_account_token(resource: Resource, context: Context) -> Iterator[Hit]:
+    if pod_spec(resource.body).get("automountServiceAccountToken") is not False:
+        yield Hit("automountServiceAccountToken is not false")
