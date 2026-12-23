@@ -21,3 +21,18 @@ def test_tf002_public_acl():
     acl = 'resource "aws_s3_bucket_acl" "b" {\n bucket = "b"\n acl = "%s"\n}\n'
     assert "TF002" in tf(acl % "public-read")
     assert "TF002" not in tf(acl % "private")
+
+
+def test_tf003_bucket_encryption():
+    config = """resource "aws_s3_bucket_server_side_encryption_configuration" "b" {
+  bucket = "b"
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "%s"
+    }
+  }
+}
+"""
+    assert "TF003" in tf(BUCKET)
+    assert "TF003" in tf(BUCKET + config % "AES256")
+    assert "TF003" not in tf(BUCKET + config % "aws:kms")

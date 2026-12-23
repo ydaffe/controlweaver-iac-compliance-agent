@@ -89,3 +89,23 @@ def public_acl(resource: Resource, context: Context) -> Iterator[Hit]:
     acl = resource.body.get("acl")
     if acl in ("public-read", "public-read-write", "authenticated-read"):
         yield Hit(f'acl = "{acl}"')
+
+
+@rule(
+    "TF003",
+    "S3 bucket is not encrypted with a customer-managed key",
+    Severity.MEDIUM,
+    TF,
+    ["aws_s3_bucket"],
+    "Stored data relies on the provider default key, so the organization cannot control, "
+    "rotate or revoke the key that protects information at rest.",
+)
+def bucket_encryption(resource: Resource, context: Context) -> Iterator[Hit]:
+    configs = [resource.body] if "server_side_encryption_configuration" in resource.body else []
+    text = str([c.get("server_side_encryption_configuration") for c in configs])
+    for other in companions(
+        resource, context, "aws_s3_bucket_server_side_encryption_configuration"
+    ):
+        text += str(other.body)
+    if "aws:kms" not in text and "${" not in text:
+        yield Hit("no server-side encryption configuration uses aws:kms")
