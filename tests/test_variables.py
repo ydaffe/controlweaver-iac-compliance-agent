@@ -2,7 +2,8 @@ from compliance_copilot.parsers.variables import collect, is_unknown, resolve
 
 
 def test_resolves_defaults_through_locals():
-    values = collect(['variable "open" {\n default = "0.0.0.0/0"\n}\nlocals {\n cidr = var.open\n}'])
+    variable = 'variable "open" {\n default = "0.0.0.0/0"\n}'
+    values = collect([variable, "locals {\n cidr = var.open\n}"])
     assert resolve({"cidr_blocks": ["${local.cidr}"]}, values) == {"cidr_blocks": ["0.0.0.0/0"]}
 
 

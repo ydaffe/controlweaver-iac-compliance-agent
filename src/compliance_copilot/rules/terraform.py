@@ -129,6 +129,7 @@ def bucket_versioning(resource: Resource, context: Context) -> Iterator[Hit]:
     if not any(on(v) or v == "Enabled" or is_unknown(v) for v in inline + separate):
         yield Hit("versioning is not enabled")
 
+
 ANYWHERE = {"0.0.0.0/0", "::/0"}
 SENSITIVE_PORTS = {22: "SSH", 3389: "RDP", 3306: "MySQL", 5432: "PostgreSQL", 6379: "Redis"}
 
@@ -207,6 +208,7 @@ def database_backups(resource: Resource, context: Context) -> Iterator[Hit]:
     days = resource.body.get("backup_retention_period", 0)
     if not is_unknown(days) and int(days) < 7:
         yield Hit(f"backup_retention_period is {days}")
+
 
 CONDITION = re.compile(r'"?Condition"?\s*[=:]\s*\{(?:[^{}]|\{[^{}]*\})*\}')
 STATEMENT = re.compile(r"\{[^{}]*\}")

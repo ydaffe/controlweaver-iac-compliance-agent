@@ -66,7 +66,12 @@ RULES: dict[str, Rule] = {}
 
 
 def rule(
-    id: str, title: str, severity: Severity, platform: Platform, types: Iterable[str], rationale: str
+    id: str,
+    title: str,
+    severity: Severity,
+    platform: Platform,
+    types: Iterable[str],
+    rationale: str,
 ) -> Callable[[Check], Check]:
     def register(check: Check) -> Check:
         if id in RULES:

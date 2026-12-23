@@ -6,14 +6,18 @@ from compliance_copilot.rules.base import RULES, Context, Hit, Rule, rule
 
 def make_rule() -> Rule:
     return Rule(
-        "X1", "t", Severity.LOW, Platform.TERRAFORM, frozenset({"a"}), "why", lambda r, c: [Hit("e")]
+        "X1",
+        "t",
+        Severity.LOW,
+        Platform.TERRAFORM,
+        frozenset({"a"}),
+        "why",
+        lambda r, c: [Hit("e")],
     )
 
 
 def resource(type_: str) -> Resource:
-    return Resource(
-        platform=Platform.TERRAFORM, type=type_, name="n", path="m.tf", line=4, body={}
-    )
+    return Resource(platform=Platform.TERRAFORM, type=type_, name="n", path="m.tf", line=4, body={})
 
 
 def test_rule_only_runs_on_its_types():

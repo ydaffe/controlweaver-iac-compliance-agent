@@ -18,7 +18,8 @@ def test_reads_every_document_with_its_line():
 
 
 def test_unpacks_lists():
-    text = "apiVersion: v1\nkind: List\nitems:\n- apiVersion: v1\n  kind: Pod\n  metadata: {name: a}\n"
+    pod = "- apiVersion: v1\n  kind: Pod\n  metadata: {name: a}\n"
+    text = f"apiVersion: v1\nkind: List\nitems:\n{pod}"
     assert [r.address for r in kubernetes.parse("l.yaml", text)] == ["Pod.a"]
 
 
