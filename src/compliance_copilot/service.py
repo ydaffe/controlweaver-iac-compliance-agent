@@ -21,6 +21,7 @@ from .llm import OFFLINE, load_model
 from .policy import Denied, Principal, require_approve, require_start
 from .publish import PublishError, create_branch, open_pull_request, write_files
 from .retrieval.retriever import default_retriever
+from .tracing import Tracer
 
 
 class Settings(BaseModel):
@@ -74,12 +75,18 @@ class Service:
             ModelFixer(model) if model else None,
         )
 
-    @staticmethod
-    def _config(run_id: str) -> dict[str, Any]:
-        return {"configurable": {"thread_id": run_id}, "max_concurrency": 4}
+    def _run_dir(self, run_id: str) -> Path:
+        return self.settings.state_dir / "runs" / run_id
+
+    def _config(self, run_id: str) -> dict[str, Any]:
+        return {
+            "configurable": {"thread_id": run_id},
+            "max_concurrency": 4,
+            "callbacks": [Tracer(self._run_dir(run_id) / "trace.jsonl")],
+        }
 
     def _publish(self, state: RunState) -> dict[str, Any]:
-        result = write_files(state, self.settings.state_dir / "runs" / state["run_id"])
+        result = write_files(state, self._run_dir(state["run_id"]))
         if self.settings.publish_to in ("branch", "pull_request"):
             result |= create_branch(state)
         if self.settings.publish_to == "pull_request":
