@@ -24,6 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["fastapi>=0.115", "uvicorn>=0.32"]
+mcp = ["mcp>=2,<3"]
 openai = ["langchain-openai>=1"]
 anthropic = ["langchain-anthropic>=1"]
 bedrock = ["langchain-aws>=1"]
@@ -32,6 +33,7 @@ dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
 
 [project.scripts]
 copilot = "compliance_copilot.cli:main"
+copilot-mcp = "compliance_copilot.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/compliance_copilot"]
