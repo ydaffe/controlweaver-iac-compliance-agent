@@ -283,3 +283,17 @@ def cluster_admin(resource: Resource, context: Context) -> Iterator[Hit]:
     if (resource.body.get("roleRef") or {}).get("name") == "cluster-admin":
         subjects = [str(s.get("name")) for s in resource.body.get("subjects") or []]
         yield Hit(f"cluster-admin granted to {', '.join(subjects) or 'no subjects'}")
+
+
+@rule(
+    "K8S015",
+    "Ingress has no TLS",
+    Severity.HIGH,
+    K8S,
+    ["Ingress"],
+    "Requests are transmitted without cryptographic protection, so their confidentiality and "
+    "integrity can be broken in transit.",
+)
+def ingress_tls(resource: Resource, context: Context) -> Iterator[Hit]:
+    if not (resource.body.get("spec") or {}).get("tls"):
+        yield Hit("spec.tls is not set")

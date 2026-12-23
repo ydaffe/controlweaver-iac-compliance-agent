@@ -138,3 +138,9 @@ subjects:
 """
     assert "K8S014" in k8s(binding % "cluster-admin")
     assert "K8S014" not in k8s(binding % "view")
+
+
+def test_k8s015_ingress_tls():
+    ingress = "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: {name: i}\nspec:\n  %s\n"
+    assert "K8S015" in k8s(ingress % "rules: []")
+    assert "K8S015" not in k8s(ingress % "tls: [{hosts: [a.example], secretName: t}]")
