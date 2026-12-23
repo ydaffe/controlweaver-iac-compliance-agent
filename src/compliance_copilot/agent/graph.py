@@ -132,7 +132,10 @@ def build(
     def scan(state: RunState) -> RunState:
         files, skipped = discover(Path(state["root"]))
         result = scan_files(files, skipped)
-        return {"files": [f.model_dump() for f in files], "scan": result.model_dump()}
+        return {
+            "files": [f.model_dump(mode="json") for f in files],
+            "scan": result.model_dump(mode="json"),
+        }
 
     def fan_out(state: RunState) -> list[Send] | str:
         texts = {f["path"]: f["text"] for f in state["files"]}
@@ -152,7 +155,7 @@ def build(
         fixes = draft_fixes(files, result.findings, model_fixer)
         assessments = {a["rule_id"]: Assessment(**a) for a in state.get("assessments", [])}
         report = markdown(result, assessments, fixes, catalog)
-        return {"fixes": fixes.model_dump(), "report": report}
+        return {"fixes": fixes.model_dump(mode="json"), "report": report}
 
     def after_fix(state: RunState) -> str:
         return "approval" if state["fixes"]["patch"] else END

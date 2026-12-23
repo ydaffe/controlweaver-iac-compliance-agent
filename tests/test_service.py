@@ -70,3 +70,19 @@ def test_a_failed_publish_can_be_retried_without_a_new_approval(code, settings):
     assert service.retry(run.run_id, ANA).status == "published"
     actions = [e["action"] for e in service.audit.entries()]
     assert actions == ["start", "approve", "publish_failed", "retry", "publish"]
+
+
+def test_saved_runs_hold_only_plain_json(code, settings):
+    """LangGraph refuses to load custom types from a checkpoint in strict mode."""
+
+    def types(value) -> set[type]:
+        if isinstance(value, dict):
+            return set().union(*map(types, value.values()))
+        if isinstance(value, list):
+            return set().union(*map(types, value))
+        return {type(value)}
+
+    service = Service(settings)
+    run = service.start(code, ANA)
+    state = service.graph.get_state(service._config(run.run_id)).values
+    assert types(state) <= {str, int, float, bool, type(None)}
