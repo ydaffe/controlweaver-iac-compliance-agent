@@ -346,3 +346,18 @@ def log_retention(resource: Resource, context: Context) -> Iterator[Hit]:
         yield Hit("retention_in_days is not set")
     elif not is_unknown(days) and int(days) < 365:
         yield Hit(f"retention_in_days is {days}")
+
+
+@rule(
+    "TF016",
+    "Load balancer serves plain HTTP",
+    Severity.HIGH,
+    TF,
+    ["aws_lb_listener", "aws_alb_listener"],
+    "Traffic is transmitted without cryptographic protection, so its confidentiality and "
+    "integrity can be broken in transit.",
+)
+def http_listener(resource: Resource, context: Context) -> Iterator[Hit]:
+    redirects = any(a.get("type") == "redirect" for a in blocks(resource.body, "default_action"))
+    if resource.body.get("protocol") == "HTTP" and not redirects:
+        yield Hit("HTTP listener does not redirect to HTTPS")

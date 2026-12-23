@@ -180,3 +180,16 @@ def test_tf015_log_retention():
     assert "TF015" in tf(group % "")
     assert "TF015" in tf(group % "retention_in_days = 30")
     assert "TF015" not in tf(group % "retention_in_days = 365")
+
+
+def test_tf016_http_listener():
+    listener = """resource "aws_lb_listener" "l" {
+  protocol = "%s"
+  default_action {
+    type = "%s"
+  }
+}
+"""
+    assert "TF016" in tf(listener % ("HTTP", "forward"))
+    assert "TF016" not in tf(listener % ("HTTP", "redirect"))
+    assert "TF016" not in tf(listener % ("HTTPS", "forward"))
