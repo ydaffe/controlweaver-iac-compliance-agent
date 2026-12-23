@@ -109,3 +109,22 @@ def bucket_encryption(resource: Resource, context: Context) -> Iterator[Hit]:
         text += str(other.body)
     if "aws:kms" not in text and "${" not in text:
         yield Hit("no server-side encryption configuration uses aws:kms")
+
+
+@rule(
+    "TF004",
+    "S3 bucket versioning is off",
+    Severity.LOW,
+    TF,
+    ["aws_s3_bucket"],
+    "Overwritten or deleted objects cannot be recovered, so there is no backup to restore from.",
+)
+def bucket_versioning(resource: Resource, context: Context) -> Iterator[Hit]:
+    inline = [b.get("enabled") for b in blocks(resource.body, "versioning")]
+    separate = [
+        b.get("status")
+        for other in companions(resource, context, "aws_s3_bucket_versioning")
+        for b in blocks(other.body, "versioning_configuration")
+    ]
+    if not any(on(v) or v == "Enabled" or is_unknown(v) for v in inline + separate):
+        yield Hit("versioning is not enabled")

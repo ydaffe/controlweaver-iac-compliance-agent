@@ -36,3 +36,16 @@ def test_tf003_bucket_encryption():
     assert "TF003" in tf(BUCKET)
     assert "TF003" in tf(BUCKET + config % "AES256")
     assert "TF003" not in tf(BUCKET + config % "aws:kms")
+
+
+def test_tf004_bucket_versioning():
+    versioning = """resource "aws_s3_bucket_versioning" "b" {
+  bucket = aws_s3_bucket.b.id
+  versioning_configuration {
+    status = "%s"
+  }
+}
+"""
+    assert "TF004" in tf(BUCKET)
+    assert "TF004" in tf(BUCKET + versioning % "Suspended")
+    assert "TF004" not in tf(BUCKET + versioning % "Enabled")
