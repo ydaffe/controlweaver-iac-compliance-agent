@@ -1,0 +1,64 @@
+import pytest
+
+from compliance_copilot.discovery import SourceFile
+from compliance_copilot.fixes.engine import FixResult, draft_fixes
+from compliance_copilot.models import Platform
+from compliance_copilot.scanner import scan_files
+
+TF = {
+    "TF001": 'resource "aws_s3_bucket" "b" {\n  bucket = "b"\n}\n',
+    "TF004": 'resource "aws_s3_bucket" "b" {\n  bucket = "b"\n}\n',
+    "TF006": 'resource "aws_db_instance" "d" {\n  storage_encrypted = false\n}\n',
+    "TF007": 'resource "aws_db_instance" "d" {\n  publicly_accessible = true\n}\n',
+    "TF008": 'resource "aws_db_instance" "d" {\n  engine = "postgres"\n}\n',
+    "TF010": 'resource "aws_cloudtrail" "t" {\n  name = "t"\n}\n',
+    "TF011": 'resource "aws_kms_key" "k" {\n  description = "k"\n}\n',
+    "TF013": 'resource "aws_eks_cluster" "c" {\n  name = "c"\n}\n',
+    "TF014": 'resource "aws_instance" "i" {\n  ami = "ami-1"\n}\n',
+    "TF015": 'resource "aws_cloudwatch_log_group" "g" {\n  name = "g"\n}\n',
+    "TF017": 'resource "aws_ecr_repository" "r" {\n  name = "r"\n}\n',
+}
+
+
+def fix(text: str, rule: str, path: str, platform: Platform, model=None) -> FixResult:
+    files = [SourceFile(path=path, platform=platform, text=text)]
+    findings = [f for f in scan_files(files).findings if f.rule_id == rule]
+    assert findings
+    return draft_fixes(files, findings, model)
+
+
+@pytest.mark.parametrize("rule", sorted(TF))
+def test_terraform_templates_pass_the_rescan(rule):
+    result = fix(TF[rule], rule, "main.tf", Platform.TERRAFORM)
+    assert (len(result.fixes), result.unfixed) == (1, {})
+    assert result.patch.startswith("--- a/main.tf\n+++ b/main.tf\n")
+
+
+def test_destructive_fixes_carry_a_warning():
+    result = fix(TF["TF006"], "TF006", "main.tf", Platform.TERRAFORM)
+    assert "destroy and recreate" in result.fixes[0].caution
+
+
+HARDCODED = 'resource "aws_db_instance" "d" {\n  password = "hunter2"\n}\n'
+
+
+def model_result(new_text: str) -> str:
+    result = fix(HARDCODED, "TF018", "main.tf", Platform.TERRAFORM, lambda f, t: new_text)
+    return next(iter(result.unfixed.values()), "accepted")
+
+
+def test_model_fixes_must_pass_the_same_checks():
+    assert model_result(HARDCODED.replace('"hunter2"', "var.db_password")) == "accepted"
+    assert "still reports" in model_result(HARDCODED + "\n")
+    assert "breaks the file" in model_result("resource {{{")
+    assert "removes a resource" in model_result("\n")
+
+
+def test_a_model_cannot_silence_a_finding():
+    cheat = "# copilot:ignore TF018 looks fine to me\n" + HARDCODED
+    assert "silences" in model_result(cheat)
+
+
+def test_findings_without_a_template_go_to_a_person():
+    result = fix(HARDCODED, "TF018", "main.tf", Platform.TERRAFORM)
+    assert list(result.unfixed.values()) == ["needs a decision from a person"]
