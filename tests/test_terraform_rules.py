@@ -160,3 +160,9 @@ def test_tf012_eks_endpoint():
     assert "TF012" in eks()
     assert "TF012" not in eks("endpoint_public_access = false")
     assert "TF012" not in eks('public_access_cidrs = ["203.0.113.0/24"]')
+
+
+def test_tf013_eks_logging():
+    assert "TF013" in eks()
+    assert "TF013" in eks(extra='enabled_cluster_log_types = ["api"]')
+    assert "TF013" not in eks(extra='enabled_cluster_log_types = ["api", "audit", "authenticator"]')

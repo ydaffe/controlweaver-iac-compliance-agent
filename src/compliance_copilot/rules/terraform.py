@@ -293,3 +293,20 @@ def eks_endpoint(resource: Resource, context: Context) -> Iterator[Hit]:
         sources = config.get("public_access_cidrs", ["0.0.0.0/0"])
         if on(public) and "0.0.0.0/0" in as_list(sources):
             yield Hit("public endpoint allows 0.0.0.0/0")
+
+
+@rule(
+    "TF013",
+    "EKS audit logging is off",
+    Severity.HIGH,
+    TF,
+    ["aws_eks_cluster"],
+    "The cluster does not generate audit records of API activity, so events cannot be logged, "
+    "reviewed or investigated.",
+)
+def eks_logging(resource: Resource, context: Context) -> Iterator[Hit]:
+    enabled = resource.body.get("enabled_cluster_log_types")
+    if is_unknown(enabled):
+        return
+    if missing := {"api", "audit", "authenticator"} - set(as_list(enabled)):
+        yield Hit(f"enabled_cluster_log_types is missing {', '.join(sorted(missing))}")
