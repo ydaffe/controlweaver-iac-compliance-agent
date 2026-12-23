@@ -247,3 +247,17 @@ def iam_wildcard(resource: Resource, context: Context) -> Iterator[Hit]:
         )
     if admin:
         yield Hit('Allow statement with Action "*" and Resource "*"')
+
+
+@rule(
+    "TF010",
+    "CloudTrail log file validation is off",
+    Severity.MEDIUM,
+    TF,
+    ["aws_cloudtrail"],
+    "Audit records can be modified or deleted without detection, so audit information is not "
+    "protected from tampering.",
+)
+def cloudtrail_validation(resource: Resource, context: Context) -> Iterator[Hit]:
+    if off(resource.body.get("enable_log_file_validation")):
+        yield Hit("enable_log_file_validation is not true")

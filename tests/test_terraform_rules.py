@@ -135,3 +135,9 @@ EOF
 """
     assert "TF009" in tf(heredoc)
     assert "TF009" in tf(document)
+
+
+def test_tf010_cloudtrail_validation():
+    trail = 'resource "aws_cloudtrail" "t" {\n name = "t"\n %s\n}\n'
+    assert "TF010" in tf(trail % "")
+    assert "TF010" not in tf(trail % "enable_log_file_validation = true")
