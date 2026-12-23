@@ -17,3 +17,10 @@ def test_offline_assessments_are_always_grounded():
 def test_every_control_has_a_quotable_sentence():
     for control in load_catalog().controls.values():
         assert first_quote(control.statement) in control.statement
+
+
+def test_quotes_do_not_stop_inside_a_parameter():
+    for control in load_catalog().controls.values():
+        quote = first_quote(control.statement)
+        # SC-30(3) has a stray bracket in NIST's own text, so only count unclosed ones.
+        assert quote.count("[") <= quote.count("]"), (control.label, quote)
