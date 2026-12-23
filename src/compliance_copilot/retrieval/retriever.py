@@ -13,6 +13,7 @@ from .bm25 import BM25
 from .chunks import Strategy, chunk_catalog
 from .embed import Embedder, LsaEmbedder
 from .store import MemoryStore, VectorStore
+from .vocabulary import translate
 
 RRF_K = 60  # the constant from the original RRF paper
 POOL = 50
@@ -62,8 +63,9 @@ class Retriever:
         mode: Mode = Mode.HYBRID,
         embedder: Embedder | None = None,
         store: VectorStore | None = None,
+        use_vocabulary: bool = True,
     ) -> None:
-        self.catalog, self.mode = catalog, mode
+        self.catalog, self.mode, self.use_vocabulary = catalog, mode, use_vocabulary
         self.chunks = chunk_catalog(catalog, strategy)
         texts = [c.text for c in self.chunks]
         self.bm25 = BM25(texts)
@@ -75,14 +77,18 @@ class Retriever:
         """Rank controls by their best chunk."""
         return list(dict.fromkeys(self.chunks[index].control_id for index, _ in hits))
 
-    def rank(self, query: str) -> list[tuple[str, float]]:
-        rankings = []
+    def _rankings(self, query: str) -> list[list[str]]:
+        found = []
         if self.mode is not Mode.VECTOR:
-            rankings.append(self._controls(self.bm25.search(query, POOL)))
+            found.append(self._controls(self.bm25.search(query, POOL)))
         if self.mode is not Mode.KEYWORD:
-            rankings.append(
-                self._controls(self.store.search(self.embedder.embed([query])[0], POOL))
-            )
+            found.append(self._controls(self.store.search(self.embedder.embed([query])[0], POOL)))
+        return found
+
+    def rank(self, query: str) -> list[tuple[str, float]]:
+        rankings = self._rankings(query)
+        if self.use_vocabulary and (terms := translate(query)):
+            rankings += self._rankings(terms)
         return fuse(rankings)
 
     def search(self, query: str, k: int = 8) -> list[Evidence]:
