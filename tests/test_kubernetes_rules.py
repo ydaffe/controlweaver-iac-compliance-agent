@@ -107,3 +107,9 @@ def test_k8s010_literal_secret():
 def test_k8s011_service_account_token():
     assert "K8S011" in k8s(pod())
     assert "K8S011" not in k8s(pod(spec="automountServiceAccountToken: false\n"))
+
+
+def test_k8s012_seccomp():
+    assert "K8S012" in k8s(pod())
+    assert "K8S012" not in k8s(pod(context("seccompProfile: {type: RuntimeDefault}")))
+    assert "K8S012" in k8s(pod(context("seccompProfile: {type: Unconfined}")))

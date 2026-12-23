@@ -236,3 +236,20 @@ def literal_secret(resource: Resource, context: Context) -> Iterator[Hit]:
 def service_account_token(resource: Resource, context: Context) -> Iterator[Hit]:
     if pod_spec(resource.body).get("automountServiceAccountToken") is not False:
         yield Hit("automountServiceAccountToken is not false")
+
+
+@rule(
+    "K8S012",
+    "Container has no seccomp profile",
+    Severity.LOW,
+    K8S,
+    WORKLOADS,
+    "The process can call every kernel system call. Restricting unneeded functions reduces "
+    "what an attacker can do from inside the container.",
+)
+def seccomp(resource: Resource, context: Context) -> Iterator[Hit]:
+    pod_level = (pod_spec(resource.body).get("securityContext") or {}).get("seccompProfile") or {}
+    for c in containers(resource.body):
+        profile = security(c).get("seccompProfile") or pod_level
+        if profile.get("type") not in ("RuntimeDefault", "Localhost"):
+            yield at(c, "seccompProfile is not RuntimeDefault or Localhost")
