@@ -19,7 +19,7 @@ from .audit import AuditLog
 from .catalog import load_catalog
 from .llm import OFFLINE, load_model
 from .policy import Denied, Principal, require_approve, require_start
-from .publish import create_branch, open_pull_request, write_files
+from .publish import PublishError, create_branch, open_pull_request, write_files
 from .retrieval.retriever import default_retriever
 
 
@@ -142,8 +142,23 @@ class Service:
         action = "approve" if approved else "reject"
         self.audit.record(principal.subject, action, run=run_id, comment=comment)
         decision = {"approved": approved, "approver": principal.subject, "comment": comment}
-        self.graph.invoke(Command(resume=decision), self._config(run_id))
+        return self._resume(run_id, principal, Command(resume=decision))
+
+    def retry(self, run_id: str, principal: Principal) -> RunView:
+        """Finish an approved run whose publishing step failed. The approval still stands."""
+        require_start(principal)
+        if (run := self.get(run_id)).status != "failed":
+            raise Denied(f"run {run_id} is {run.status}, only failed runs can be retried")
+        self.audit.record(principal.subject, "retry", run=run_id)
+        return self._resume(run_id, principal, None)
+
+    def _resume(self, run_id: str, principal: Principal, value: Any) -> RunView:
+        try:
+            self.graph.invoke(value, self._config(run_id))
+        except PublishError as error:
+            self.audit.record(principal.subject, "publish_failed", run=run_id, reason=str(error))
+            raise
         final = self.get(run_id)
-        if approved:
+        if final.status == "published":
             self.audit.record(principal.subject, "publish", run=run_id, result=final.result)
         return final

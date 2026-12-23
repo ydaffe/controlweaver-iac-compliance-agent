@@ -1,6 +1,10 @@
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from compliance_copilot.policy import Denied, Principal, Role
+from compliance_copilot.publish import PublishError
 from compliance_copilot.service import NotFound, Service, Settings
 
 ANA = Principal(subject="ana", role=Role.APPROVER)
@@ -27,7 +31,7 @@ def test_full_run_survives_a_restart(code, settings):
     service = Service(settings)
     done = service.decide(run.run_id, BEN, approved=True)
     assert done.status == "published"
-    assert "enable_key_rotation" in open(done.result["patch"]).read()
+    assert "enable_key_rotation" in Path(done.result["patch"]).read_text()
     assert [e["action"] for e in service.audit.entries()] == ["start", "approve", "publish"]
     assert service.audit.verify() is None
 
@@ -52,3 +56,17 @@ def test_a_run_is_decided_once(code, settings):
 def test_unknown_run(settings):
     with pytest.raises(NotFound):
         Service(settings).get("nope")
+
+
+def test_a_failed_publish_can_be_retried_without_a_new_approval(code, settings):
+    service = Service(settings.model_copy(update={"publish_to": "branch"}))
+    run = service.start(code, ANA)
+    with pytest.raises(PublishError):  # the directory is not a git repository yet
+        service.decide(run.run_id, BEN, approved=True)
+    assert service.get(run.run_id).status == "failed"
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "first"]):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(["git", *identity, *args], cwd=code, check=True)
+    assert service.retry(run.run_id, ANA).status == "published"
+    actions = [e["action"] for e in service.audit.entries()]
+    assert actions == ["start", "approve", "publish_failed", "retry", "publish"]
