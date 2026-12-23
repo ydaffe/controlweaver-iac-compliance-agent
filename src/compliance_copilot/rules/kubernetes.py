@@ -269,3 +269,17 @@ def rbac_wildcard(resource: Resource, context: Context) -> Iterator[Hit]:
         if "*" in (entry.get("verbs") or []) and "*" in (entry.get("resources") or []):
             yield Hit('rule with verbs "*" and resources "*"')
             return
+
+
+@rule(
+    "K8S014",
+    "Account is bound to cluster-admin",
+    Severity.CRITICAL,
+    K8S,
+    ["ClusterRoleBinding", "RoleBinding"],
+    "The subject becomes a privileged account with full administrative control of the cluster.",
+)
+def cluster_admin(resource: Resource, context: Context) -> Iterator[Hit]:
+    if (resource.body.get("roleRef") or {}).get("name") == "cluster-admin":
+        subjects = [str(s.get("name")) for s in resource.body.get("subjects") or []]
+        yield Hit(f"cluster-admin granted to {', '.join(subjects) or 'no subjects'}")

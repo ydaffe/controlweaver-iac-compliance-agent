@@ -126,3 +126,15 @@ rules:
 """
     assert "K8S013" in k8s(role % ("*", "*"))
     assert "K8S013" not in k8s(role % ("pods", "get"))
+
+
+def test_k8s014_cluster_admin():
+    binding = """apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: b}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: %s}
+subjects:
+- {kind: ServiceAccount, name: ci, namespace: default}
+"""
+    assert "K8S014" in k8s(binding % "cluster-admin")
+    assert "K8S014" not in k8s(binding % "view")
