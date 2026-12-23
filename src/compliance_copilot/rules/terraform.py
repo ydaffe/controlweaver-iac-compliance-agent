@@ -276,3 +276,20 @@ def kms_rotation(resource: Resource, context: Context) -> Iterator[Hit]:
     symmetric = resource.body.get("customer_master_key_spec", "SYMMETRIC_DEFAULT")
     if symmetric == "SYMMETRIC_DEFAULT" and off(resource.body.get("enable_key_rotation")):
         yield Hit("enable_key_rotation is not true")
+
+
+@rule(
+    "TF012",
+    "EKS API endpoint is open to the internet",
+    Severity.HIGH,
+    TF,
+    ["aws_eks_cluster"],
+    "The Kubernetes control plane accepts remote connections from any address instead of a "
+    "limited set of managed networks.",
+)
+def eks_endpoint(resource: Resource, context: Context) -> Iterator[Hit]:
+    for config in blocks(resource.body, "vpc_config"):
+        public = config.get("endpoint_public_access", True)  # AWS defaults to public
+        sources = config.get("public_access_cidrs", ["0.0.0.0/0"])
+        if on(public) and "0.0.0.0/0" in as_list(sources):
+            yield Hit("public endpoint allows 0.0.0.0/0")

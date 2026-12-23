@@ -149,3 +149,14 @@ def test_tf011_kms_rotation():
     assert "TF011" not in tf(key % "enable_key_rotation = true")
     # Asymmetric keys do not support automatic rotation.
     assert "TF011" not in tf(key % 'customer_master_key_spec = "RSA_2048"')
+
+
+def eks(vpc: str = "", extra: str = "") -> set[str]:
+    config = f"vpc_config {{\n  {vpc}\n }}"
+    return tf(f'resource "aws_eks_cluster" "c" {{\n name = "c"\n {extra}\n {config}\n}}\n')
+
+
+def test_tf012_eks_endpoint():
+    assert "TF012" in eks()
+    assert "TF012" not in eks("endpoint_public_access = false")
+    assert "TF012" not in eks('public_access_cidrs = ["203.0.113.0/24"]')
