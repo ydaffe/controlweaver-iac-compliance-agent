@@ -173,3 +173,10 @@ def test_tf014_imdsv1():
     assert "TF014" in tf(vm % "")
     assert "TF014" not in tf(vm % 'metadata_options {\n  http_tokens = "required"\n }')
     assert "TF014" not in tf(vm % 'metadata_options {\n  http_endpoint = "disabled"\n }')
+
+
+def test_tf015_log_retention():
+    group = 'resource "aws_cloudwatch_log_group" "g" {\n name = "g"\n %s\n}\n'
+    assert "TF015" in tf(group % "")
+    assert "TF015" in tf(group % "retention_in_days = 30")
+    assert "TF015" not in tf(group % "retention_in_days = 365")

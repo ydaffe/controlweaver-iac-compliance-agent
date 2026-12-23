@@ -329,3 +329,20 @@ def imdsv1(resource: Resource, context: Context) -> Iterator[Hit]:
         o.get("http_tokens") == "required" or is_unknown(o.get("http_tokens")) for o in options
     ):
         yield Hit('metadata_options does not set http_tokens = "required"')
+
+
+@rule(
+    "TF015",
+    "Log group keeps logs for less than a year or forever",
+    Severity.LOW,
+    TF,
+    ["aws_cloudwatch_log_group"],
+    "Audit record retention is not set to a defined period that supports after-the-fact "
+    "investigation of incidents.",
+)
+def log_retention(resource: Resource, context: Context) -> Iterator[Hit]:
+    days = resource.body.get("retention_in_days")
+    if days is None:
+        yield Hit("retention_in_days is not set")
+    elif not is_unknown(days) and int(days) < 365:
+        yield Hit(f"retention_in_days is {days}")
