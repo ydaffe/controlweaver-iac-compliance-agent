@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 
 from ..models import Platform, Resource, Severity
@@ -75,3 +76,20 @@ def secret_in_image(resource: Resource, context: Context) -> Iterator[Hit]:
         for name, value in pairs:
             if SECRET_NAME.search(name) and value.strip("\"'") and not value.startswith("$"):
                 yield Hit(f"{name} has a literal value", part=f"env/{name}", line=line)
+
+
+@rule(
+    "DKR004",
+    "Remote file is added without a checksum",
+    Severity.MEDIUM,
+    DOCKER,
+    ["Dockerfile"],
+    "The integrity of downloaded software is not verified, so a compromised server could "
+    "deliver tampered components.",
+)
+def remote_add(resource: Resource, context: Context) -> Iterator[Hit]:
+    for args, line in _select(resource, "ADD"):
+        if re.search(r"https?://", args) and "--checksum=" not in args:
+            yield Hit(
+                "ADD from a URL without --checksum", part=f"line/{args.split()[0]}", line=line
+            )

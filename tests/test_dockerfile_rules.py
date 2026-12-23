@@ -29,3 +29,9 @@ def test_dkr003_secret_in_image():
     assert "DKR003" not in docker(BASE + "ARG API_KEY\n")
     findings = scan_text(BASE + "ENV API_KEY=abc123xyz\n", "Dockerfile")
     assert "abc123xyz" not in "".join(f.model_dump_json() for f in findings)
+
+
+def test_dkr004_remote_add():
+    assert "DKR004" in docker(BASE + "ADD https://example.com/a.tgz /a\n")
+    assert "DKR004" not in docker(BASE + "ADD --checksum=sha256:ab https://example.com/a.tgz /a\n")
+    assert "DKR004" not in docker(BASE + "ADD a.tgz /a\n")
