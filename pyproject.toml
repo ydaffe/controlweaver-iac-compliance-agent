@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
   "pydantic>=2.8",
-  "python-hcl2>=8,<9",
+  "python-hcl2>=8.3.0,<9",
   "ruamel.yaml>=0.18",
   "numpy>=2",
   "scikit-learn>=1.5",
