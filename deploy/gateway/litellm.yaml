@@ -1,0 +1,32 @@
+# One gateway in front of every provider. The agent asks for "primary" and never sees which
+# provider answered. Check each provider's current model IDs before use.
+model_list:
+  - model_name: primary
+    litellm_params:
+      model: anthropic/claude-sonnet-5-6
+      api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: fallback
+    litellm_params:
+      model: os.environ/BEDROCK_MODEL # for example bedrock/<model-id>
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: judge # keep this different from primary, so a model does not grade itself
+    litellm_params:
+      model: os.environ/JUDGE_MODEL # for example openai/<model-id>
+      api_key: os.environ/OPENAI_API_KEY
+  - model_name: local
+    litellm_params:
+      model: os.environ/LOCAL_MODEL # for example hosted_vllm/<model-id>
+      api_base: os.environ/LOCAL_API_BASE
+
+router_settings:
+  num_retries: 2
+  timeout: 60
+  fallbacks:
+    - primary: [fallback]
+
+litellm_settings:
+  # Requests contain excerpts of private infrastructure code.
+  turn_off_message_logging: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

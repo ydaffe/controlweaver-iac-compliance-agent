@@ -12,3 +12,4 @@ dist/
 *.tfstate*
 *.tfvars
 !example.tfvars
+tokens.json

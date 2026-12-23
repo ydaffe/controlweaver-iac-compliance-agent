@@ -17,6 +17,7 @@ ENV PATH=/venv/bin:$PATH \
     COPILOT_STATE_DIR=/data \
     COPILOT_WORKSPACE=/workspace \
     COPILOT_TOKENS_FILE=/etc/copilot/tokens.json
+RUN install -d -o 65532 -g 65532 /data
 USER 65532:65532
 EXPOSE 8080
 CMD ["uvicorn", "--factory", "compliance_copilot.api:from_env", "--host", "0.0.0.0", "--port", "8080"]

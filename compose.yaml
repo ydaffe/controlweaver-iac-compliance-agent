@@ -1,0 +1,35 @@
+# Local stack: the API, an LLM gateway, and PostgreSQL with pgvector for the tests.
+#   docker compose up --build api
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      COPILOT_MODEL: ${COPILOT_MODEL:-offline}
+      COPILOT_GATEWAY_URL: http://gateway:4000/v1
+      COPILOT_GATEWAY_KEY: ${LITELLM_MASTER_KEY:-}
+    volumes:
+      - ${WORKSPACE:-./examples}:/workspace:ro
+      - ${TOKENS_FILE:-./tokens.json}:/etc/copilot/tokens.json:ro
+      - state:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  gateway:
+    profiles: [gateway]
+    image: ghcr.io/berriai/litellm:main-stable # pin a digest outside local development
+    command: ["--config", "/config.yaml"]
+    env_file: [{path: .env, required: false}]
+    volumes: ["./deploy/gateway/litellm.yaml:/config.yaml:ro"]
+
+  postgres:
+    profiles: [postgres]
+    image: pgvector/pgvector:pg17
+    ports: ["127.0.0.1:5432:5432"]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust # local tests only
+
+volumes:
+  state:
