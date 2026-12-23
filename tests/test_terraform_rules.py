@@ -49,3 +49,32 @@ def test_tf004_bucket_versioning():
     assert "TF004" in tf(BUCKET)
     assert "TF004" in tf(BUCKET + versioning % "Suspended")
     assert "TF004" not in tf(BUCKET + versioning % "Enabled")
+
+
+def test_tf005_open_ingress():
+    group = """resource "aws_security_group" "g" {
+  ingress {
+    from_port   = %d
+    to_port     = %d
+    protocol    = "tcp"
+    cidr_blocks = ["%s"]
+  }
+}
+"""
+    assert "TF005" in tf(group % (22, 22, "0.0.0.0/0"))
+    assert "TF005" in tf(group % (0, 65535, "0.0.0.0/0"))
+    assert "TF005" not in tf(group % (443, 443, "0.0.0.0/0"))
+    assert "TF005" not in tf(group % (22, 22, "10.0.0.0/8"))
+
+
+def test_tf005_ignores_egress_rules():
+    egress = """resource "aws_security_group_rule" "r" {
+  type        = "egress"
+  from_port   = 0
+  to_port     = 0
+  protocol    = "-1"
+  cidr_blocks = ["0.0.0.0/0"]
+}
+"""
+    assert "TF005" not in tf(egress)
+    assert "TF005" in tf(egress.replace('"egress"', '"ingress"'))

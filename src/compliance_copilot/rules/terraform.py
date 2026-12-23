@@ -128,3 +128,40 @@ def bucket_versioning(resource: Resource, context: Context) -> Iterator[Hit]:
     ]
     if not any(on(v) or v == "Enabled" or is_unknown(v) for v in inline + separate):
         yield Hit("versioning is not enabled")
+
+ANYWHERE = {"0.0.0.0/0", "::/0"}
+SENSITIVE_PORTS = {22: "SSH", 3389: "RDP", 3306: "MySQL", 5432: "PostgreSQL", 6379: "Redis"}
+
+
+def _open_ports(body: dict[str, Any]) -> list[str]:
+    sources = as_list(body.get("cidr_blocks")) + as_list(body.get("ipv6_cidr_blocks"))
+    sources += [body.get("cidr_ipv4"), body.get("cidr_ipv6")]
+    if not ANYWHERE.intersection(s for s in sources if isinstance(s, str)):
+        return []
+    if str(body.get("protocol", body.get("ip_protocol"))) == "-1":
+        return ["all ports"]
+    try:
+        low, high = int(body.get("from_port", 0)), int(body.get("to_port", 0))
+    except (TypeError, ValueError):
+        return []
+    return [f"{n} ({p})" for p, n in SENSITIVE_PORTS.items() if low <= p <= high]
+
+
+@rule(
+    "TF005",
+    "Security group opens an administrative port to the internet",
+    Severity.CRITICAL,
+    TF,
+    ["aws_security_group", "aws_security_group_rule", "aws_vpc_security_group_ingress_rule"],
+    "Any address on the internet can reach a management or database port, so the network "
+    "boundary does not limit inbound communications traffic.",
+)
+def open_ingress(resource: Resource, context: Context) -> Iterator[Hit]:
+    if resource.type == "aws_security_group":
+        rules = blocks(resource.body, "ingress")
+    elif resource.type == "aws_security_group_rule" and resource.body.get("type") != "ingress":
+        rules = []
+    else:
+        rules = [resource.body]
+    if ports := sorted({p for r in rules for p in _open_ports(r)}):
+        yield Hit(f"open to 0.0.0.0/0 or ::/0: {', '.join(ports)}")
