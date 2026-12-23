@@ -1,8 +1,10 @@
+import json
 import subprocess
 
+import httpx
 import pytest
 
-from compliance_copilot.publish import PublishError, create_branch, write_files
+from compliance_copilot.publish import PublishError, create_branch, open_pull_request, write_files
 
 OLD, NEW = "a = 1\n", "a = 2\n"
 
@@ -55,3 +57,21 @@ def test_refuses_when_the_code_moved_on(state, tmp_path):
 def test_writes_files(state, tmp_path):
     result = write_files(state, tmp_path / "out")
     assert open(result["patch"]).read() == "p\n"
+
+
+def test_opens_a_draft_pull_request(state, tmp_path):
+    repo, remote = tmp_path / "repo", tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    branch = create_branch(state)["branch"]
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content), url=str(request.url))
+        return httpx.Response(201, json={"html_url": "https://github.com/o/r/pull/1"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    result = open_pull_request(state, branch, "o/r", "token", client=client)
+    assert result == {"pull_request": "https://github.com/o/r/pull/1"}
+    assert (seen["draft"], seen["head"]) == (True, branch)
+    assert branch in git(remote, "branch", "--list")

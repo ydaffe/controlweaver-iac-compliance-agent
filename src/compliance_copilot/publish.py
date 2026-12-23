@@ -7,6 +7,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from .agent.graph import RunState
 
 
@@ -71,3 +73,30 @@ def create_branch(state: RunState) -> dict[str, Any]:
             raise
         git(top, "worktree", "remove", "--force", str(tree))
     return {"branch": branch, "commit": commit}
+
+
+def open_pull_request(
+    state: RunState,
+    branch: str,
+    repository: str,
+    token: str,
+    base: str = "main",
+    client: httpx.Client | None = None,
+) -> dict[str, Any]:
+    """Push the branch and open a draft pull request, so merging needs one more human."""
+    git(Path(state["root"]), "push", "-q", "origin", branch)
+    client = client or httpx.Client(timeout=30)
+    response = client.post(
+        f"https://api.github.com/repos/{repository}/pulls",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+        json={
+            "title": f"Compliance fixes ({state['run_id']})",
+            "head": branch,
+            "base": base,
+            "body": state["report"][:60_000],
+            "draft": True,
+        },
+    )
+    if response.status_code != 201:
+        raise PublishError(f"GitHub answered {response.status_code}")
+    return {"pull_request": response.json()["html_url"]}
