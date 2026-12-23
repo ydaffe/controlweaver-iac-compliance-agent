@@ -64,3 +64,8 @@ def test_k8s004_capabilities():
 def test_k8s005_writable_root():
     assert "K8S005" in k8s(pod())
     assert "K8S005" not in k8s(pod(context("readOnlyRootFilesystem: true")))
+
+
+def test_k8s006_host_namespaces():
+    assert "K8S006" in k8s(pod(spec="hostPID: true\n"))
+    assert "K8S006" not in k8s(pod(spec="hostPID: false\n"))

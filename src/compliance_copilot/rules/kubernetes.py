@@ -126,3 +126,18 @@ def writable_root(resource: Resource, context: Context) -> Iterator[Hit]:
     for c in containers(resource.body):
         if security(c).get("readOnlyRootFilesystem") is not True:
             yield at(c, "readOnlyRootFilesystem is not true")
+
+
+@rule(
+    "K8S006",
+    "Pod shares the node's namespaces",
+    Severity.HIGH,
+    K8S,
+    WORKLOADS,
+    "The pod shares network, process or IPC space with the node, so it is not isolated in its "
+    "own execution domain.",
+)
+def host_namespaces(resource: Resource, context: Context) -> Iterator[Hit]:
+    spec = pod_spec(resource.body)
+    if shared := [k for k in ("hostNetwork", "hostPID", "hostIPC") if spec.get(k) is True]:
+        yield Hit(f"{', '.join(shared)} set to true")
