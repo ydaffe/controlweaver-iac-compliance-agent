@@ -42,6 +42,15 @@ packages = ["src/compliance_copilot"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 
+[tool.mypy]
+strict = true
+packages = ["compliance_copilot"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "hcl2.*", "pgvector.*"]
+ignore_missing_imports = true
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
