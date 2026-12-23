@@ -1,0 +1,77 @@
+"""Terraform rules for AWS.
+
+A value that is only known at plan time is never reported: a wrong finding costs more trust
+than a missed one, and `terraform plan` output can be checked separately.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from pathlib import PurePosixPath
+from typing import Any
+
+from ..models import Platform, Resource, Severity
+from ..parsers.variables import is_unknown
+from .base import Context, Hit, rule
+
+TF = Platform.TERRAFORM
+
+
+def on(value: Any) -> bool:
+    return value is True or value == "true"
+
+
+def off(value: Any) -> bool:
+    """Missing or false, but not unknown."""
+    return not on(value) and not is_unknown(value)
+
+
+def blocks(body: dict[str, Any], name: str) -> list[dict[str, Any]]:
+    value = body.get(name) or []
+    return [b for b in (value if isinstance(value, list) else [value]) if isinstance(b, dict)]
+
+
+def as_list(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def companions(resource: Resource, context: Context, type_: str) -> list[Resource]:
+    """Resources in the same directory that configure this bucket."""
+    here = PurePosixPath(resource.path).parent
+    literal = resource.body.get("bucket")
+    return [
+        other
+        for other in context.of_type(type_)
+        if PurePosixPath(other.path).parent == here
+        and (
+            f"{resource.address}." in str(other.body.get("bucket"))
+            or (literal and other.body.get("bucket") == literal)
+        )
+    ]
+
+
+@rule(
+    "TF001",
+    "S3 bucket has no public access block",
+    Severity.HIGH,
+    TF,
+    ["aws_s3_bucket"],
+    "Without a public access block, one mistaken ACL or bucket policy exposes stored objects "
+    "to anyone on the internet.",
+)
+def public_access_block(resource: Resource, context: Context) -> Iterator[Hit]:
+    flags = (
+        "block_public_acls",
+        "block_public_policy",
+        "ignore_public_acls",
+        "restrict_public_buckets",
+    )
+    found = companions(resource, context, "aws_s3_bucket_public_access_block")
+    if not found:
+        yield Hit("no aws_s3_bucket_public_access_block refers to this bucket")
+    for other in found:
+        if missing := [f for f in flags if off(other.body.get(f))]:
+            yield Hit(f"public access block does not set {', '.join(missing)}")
