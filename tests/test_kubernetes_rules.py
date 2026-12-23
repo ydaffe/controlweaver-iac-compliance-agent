@@ -69,3 +69,9 @@ def test_k8s005_writable_root():
 def test_k8s006_host_namespaces():
     assert "K8S006" in k8s(pod(spec="hostPID: true\n"))
     assert "K8S006" not in k8s(pod(spec="hostPID: false\n"))
+
+
+def test_k8s007_host_path():
+    volume = "volumes:\n- name: sock\n  %s\n"
+    assert "K8S007" in k8s(pod(spec=volume % "hostPath: {path: /var/run/docker.sock}"))
+    assert "K8S007" not in k8s(pod(spec=volume % "emptyDir: {}"))

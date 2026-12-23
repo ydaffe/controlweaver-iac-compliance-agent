@@ -141,3 +141,19 @@ def host_namespaces(resource: Resource, context: Context) -> Iterator[Hit]:
     spec = pod_spec(resource.body)
     if shared := [k for k in ("hostNetwork", "hostPID", "hostIPC") if spec.get(k) is True]:
         yield Hit(f"{', '.join(shared)} set to true")
+
+
+@rule(
+    "K8S007",
+    "Pod mounts a path from the node",
+    Severity.HIGH,
+    K8S,
+    WORKLOADS,
+    "A hostPath volume gives the pod access to files that belong to the node and to other "
+    "workloads, bypassing the separation between processes.",
+)
+def host_path(resource: Resource, context: Context) -> Iterator[Hit]:
+    for volume in pod_spec(resource.body).get("volumes") or []:
+        if isinstance(volume, dict) and "hostPath" in volume:
+            path = (volume["hostPath"] or {}).get("path", "?")
+            yield Hit(f"hostPath {path}", part=f"volume/{volume.get('name', 'unnamed')}")
