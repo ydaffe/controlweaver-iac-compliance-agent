@@ -41,3 +41,10 @@ spec:
           - {name: a, image: "x:1", securityContext: {privileged: true}}
 """
     assert "K8S001" in k8s(text)
+
+
+def test_k8s002_run_as_root():
+    assert "K8S002" in k8s(pod())
+    assert "K8S002" not in k8s(pod(context("runAsNonRoot: true")))
+    assert "K8S002" not in k8s(pod(spec="securityContext:\n  runAsNonRoot: true\n"))
+    assert "K8S002" in k8s(pod(context("runAsUser: 0")))

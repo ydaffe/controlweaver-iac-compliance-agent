@@ -60,3 +60,23 @@ def privileged(resource: Resource, context: Context) -> Iterator[Hit]:
     for c in containers(resource.body):
         if security(c).get("privileged") is True:
             yield at(c, "securityContext.privileged is true")
+
+
+@rule(
+    "K8S002",
+    "Container may run as root",
+    Severity.HIGH,
+    K8S,
+    WORKLOADS,
+    "The process can run as the root user, which is more privilege than an application needs "
+    "and makes a container escape far more damaging.",
+)
+def run_as_root(resource: Resource, context: Context) -> Iterator[Hit]:
+    pod_level = pod_spec(resource.body).get("securityContext") or {}
+    for c in containers(resource.body):
+        effective = {**pod_level, **security(c)}
+        user = effective.get("runAsUser")
+        if user == 0:
+            yield at(c, "runAsUser is 0")
+        elif effective.get("runAsNonRoot") is not True and not user:
+            yield at(c, "runAsNonRoot is not true")
