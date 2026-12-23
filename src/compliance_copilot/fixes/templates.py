@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from . import docker_edit as docker
 from . import hcl_edit as hcl
 from . import yaml_edit as yaml
 
@@ -120,4 +121,11 @@ TEMPLATES |= {
         "Workloads that call the Kubernetes API need the token.",
     ),
     "K8S012": Template(_container("seccompProfile.type", "RuntimeDefault")),
+}
+
+TEMPLATES |= {
+    "DKR001": Template(
+        docker.add_user,
+        "The application must not write to root-owned paths or bind to ports below 1024.",
+    ),
 }

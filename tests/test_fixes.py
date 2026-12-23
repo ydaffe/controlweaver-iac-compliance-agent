@@ -104,3 +104,14 @@ def test_fixes_to_one_file_build_on_each_other():
     assert len(result.fixes) == 12
     left = scan_files([files[0].model_copy(update={"text": result.changed["app.yaml"]})])
     assert {f.rule_id for f in left.findings} == {"K8S008", "K8S016"}
+
+
+def test_dockerfile_user_goes_before_the_entrypoint():
+    text = 'FROM python:3.13.1-slim\nCOPY . /app\nENTRYPOINT ["python"]\nCMD ["-m", "app"]\n'
+    result = fix(text, "DKR001", "Dockerfile", Platform.DOCKERFILE)
+    assert result.changed["Dockerfile"] == text.replace("ENTRY", "USER 65532:65532\nENTRY")
+
+
+def test_an_explicit_root_user_is_left_to_a_person():
+    result = fix("FROM a:1\nUSER root\n", "DKR001", "Dockerfile", Platform.DOCKERFILE)
+    assert result.fixes == []
