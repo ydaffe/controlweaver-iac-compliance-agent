@@ -75,3 +75,17 @@ def public_access_block(resource: Resource, context: Context) -> Iterator[Hit]:
     for other in found:
         if missing := [f for f in flags if off(other.body.get(f))]:
             yield Hit(f"public access block does not set {', '.join(missing)}")
+
+
+@rule(
+    "TF002",
+    "S3 ACL grants public access",
+    Severity.CRITICAL,
+    TF,
+    ["aws_s3_bucket", "aws_s3_bucket_acl"],
+    "A public ACL lets unauthenticated users read or write every object in the bucket.",
+)
+def public_acl(resource: Resource, context: Context) -> Iterator[Hit]:
+    acl = resource.body.get("acl")
+    if acl in ("public-read", "public-read-write", "authenticated-read"):
+        yield Hit(f'acl = "{acl}"')
