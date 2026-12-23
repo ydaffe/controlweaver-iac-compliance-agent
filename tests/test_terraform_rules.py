@@ -193,3 +193,9 @@ def test_tf016_http_listener():
     assert "TF016" in tf(listener % ("HTTP", "forward"))
     assert "TF016" not in tf(listener % ("HTTP", "redirect"))
     assert "TF016" not in tf(listener % ("HTTPS", "forward"))
+
+
+def test_tf017_ecr_scanning():
+    repo = 'resource "aws_ecr_repository" "r" {\n name = "r"\n %s\n}\n'
+    assert "TF017" in tf(repo % "")
+    assert "TF017" not in tf(repo % "image_scanning_configuration {\n  scan_on_push = true\n }")

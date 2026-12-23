@@ -361,3 +361,18 @@ def http_listener(resource: Resource, context: Context) -> Iterator[Hit]:
     redirects = any(a.get("type") == "redirect" for a in blocks(resource.body, "default_action"))
     if resource.body.get("protocol") == "HTTP" and not redirects:
         yield Hit("HTTP listener does not redirect to HTTPS")
+
+
+@rule(
+    "TF017",
+    "Container registry does not scan images on push",
+    Severity.MEDIUM,
+    TF,
+    ["aws_ecr_repository"],
+    "Images enter the registry without vulnerability scanning, so known flaws reach production "
+    "unnoticed.",
+)
+def ecr_scanning(resource: Resource, context: Context) -> Iterator[Hit]:
+    config = blocks(resource.body, "image_scanning_configuration")
+    if all(off(c.get("scan_on_push")) for c in config):
+        yield Hit("scan_on_push is not true")
