@@ -6,7 +6,7 @@ from collections.abc import Iterator
 
 from ..models import Platform, Resource, Severity
 from .base import Context, Hit, rule
-from .kubernetes import mutable_tag
+from .kubernetes import SECRET_NAME, mutable_tag
 
 DOCKER = Platform.DOCKERFILE
 
@@ -56,3 +56,22 @@ def base_image_tag(resource: Resource, context: Context) -> Iterator[Hit]:
             yield Hit(f"FROM {image}", part=f"from/{image}", line=line)
         if len(words) == 3 and words[1].upper() == "AS":
             stages.add(words[2])
+
+
+@rule(
+    "DKR003",
+    "Secret is written into the image",
+    Severity.CRITICAL,
+    DOCKER,
+    ["Dockerfile"],
+    "ENV and ARG values stay in the image history, so an unencrypted static authenticator is "
+    "readable by anyone who can pull the image.",
+)
+def secret_in_image(resource: Resource, context: Context) -> Iterator[Hit]:
+    for args, line in _select(resource, "ENV", "ARG"):
+        pairs = [w.split("=", 1) for w in args.split() if "=" in w]
+        if not pairs and len(args.split()) >= 2:
+            pairs = [args.split(None, 1)]  # legacy `ENV KEY value`
+        for name, value in pairs:
+            if SECRET_NAME.search(name) and value.strip("\"'") and not value.startswith("$"):
+                yield Hit(f"{name} has a literal value", part=f"env/{name}", line=line)

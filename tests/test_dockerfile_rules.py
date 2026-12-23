@@ -21,3 +21,11 @@ def test_dkr002_base_image_tag():
 
 def test_dkr002_ignores_earlier_stages():
     assert "DKR002" not in docker("FROM golang:1.23.4 AS build\nFROM build\n")
+
+
+def test_dkr003_secret_in_image():
+    assert "DKR003" in docker(BASE + "ENV API_KEY=abc123xyz\n")
+    assert "DKR003" in docker(BASE + "ENV API_KEY abc123xyz\n")
+    assert "DKR003" not in docker(BASE + "ARG API_KEY\n")
+    findings = scan_text(BASE + "ENV API_KEY=abc123xyz\n", "Dockerfile")
+    assert "abc123xyz" not in "".join(f.model_dump_json() for f in findings)
