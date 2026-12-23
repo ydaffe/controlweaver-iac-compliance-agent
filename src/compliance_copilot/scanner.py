@@ -12,10 +12,13 @@ from .discovery import Skipped, SourceFile, discover
 from .models import Finding, Platform, Resource
 from .parsers import dockerfile, kubernetes, terraform, variables
 from .rules import RULES, Context
+from .suppressions import Suppressed
+from .suppressions import apply as apply_suppressions
 
 
 class ScanResult(BaseModel):
     findings: list[Finding]
+    suppressed: list[Suppressed]
     skipped: list[Skipped]
     files: int
     resources: int
@@ -58,8 +61,13 @@ def scan_files(files: list[SourceFile], skipped: list[Skipped] | None = None) ->
     context = Context(resources)
     findings = [f for r in resources for rule in RULES.values() for f in rule.run(r, context)]
     findings.sort(key=lambda f: (-f.severity.rank, f.path, f.line, f.rule_id, f.address))
+    findings, suppressed = apply_suppressions(findings, {f.path: f.text for f in files})
     return ScanResult(
-        findings=findings, skipped=skipped, files=len(parsed), resources=len(resources)
+        findings=findings,
+        suppressed=suppressed,
+        skipped=skipped,
+        files=len(parsed),
+        resources=len(resources),
     )
 
 
