@@ -88,3 +88,8 @@ def test_tf006_database_encryption():
     assert "TF006" in db()
     assert "TF006" not in db("storage_encrypted = true")
     assert "TF006" not in db("storage_encrypted = var.encrypt")
+
+
+def test_tf007_public_database():
+    assert "TF007" in db("publicly_accessible = true")
+    assert "TF007" not in db()

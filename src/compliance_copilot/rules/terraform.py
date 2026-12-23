@@ -179,3 +179,16 @@ def open_ingress(resource: Resource, context: Context) -> Iterator[Hit]:
 def database_encryption(resource: Resource, context: Context) -> Iterator[Hit]:
     if off(resource.body.get("storage_encrypted")):
         yield Hit("storage_encrypted is not true")
+
+
+@rule(
+    "TF007",
+    "Database is publicly accessible",
+    Severity.CRITICAL,
+    TF,
+    ["aws_db_instance", "aws_rds_cluster_instance"],
+    "The database gets a public address, placing it outside the managed network boundary.",
+)
+def database_public(resource: Resource, context: Context) -> Iterator[Hit]:
+    if on(resource.body.get("publicly_accessible")):
+        yield Hit("publicly_accessible = true")
