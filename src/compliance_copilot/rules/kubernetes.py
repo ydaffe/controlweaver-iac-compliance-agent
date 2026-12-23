@@ -157,3 +157,18 @@ def host_path(resource: Resource, context: Context) -> Iterator[Hit]:
         if isinstance(volume, dict) and "hostPath" in volume:
             path = (volume["hostPath"] or {}).get("path", "?")
             yield Hit(f"hostPath {path}", part=f"volume/{volume.get('name', 'unnamed')}")
+
+
+@rule(
+    "K8S008",
+    "Container has no resource limits",
+    Severity.MEDIUM,
+    K8S,
+    WORKLOADS,
+    "One container can use all memory on a node and cause a denial of service for every other "
+    "workload. Resource availability is not protected.",
+)
+def resource_limits(resource: Resource, context: Context) -> Iterator[Hit]:
+    for c in containers(resource.body):
+        if "memory" not in ((c.get("resources") or {}).get("limits") or {}):
+            yield at(c, "resources.limits.memory is not set")

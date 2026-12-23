@@ -75,3 +75,8 @@ def test_k8s007_host_path():
     volume = "volumes:\n- name: sock\n  %s\n"
     assert "K8S007" in k8s(pod(spec=volume % "hostPath: {path: /var/run/docker.sock}"))
     assert "K8S007" not in k8s(pod(spec=volume % "emptyDir: {}"))
+
+
+def test_k8s008_resource_limits():
+    assert "K8S008" in k8s(pod())
+    assert "K8S008" not in k8s(pod("resources:\n  limits: {memory: 256Mi}\n"))
