@@ -165,3 +165,17 @@ def open_ingress(resource: Resource, context: Context) -> Iterator[Hit]:
         rules = [resource.body]
     if ports := sorted({p for r in rules for p in _open_ports(r)}):
         yield Hit(f"open to 0.0.0.0/0 or ::/0: {', '.join(ports)}")
+
+
+@rule(
+    "TF006",
+    "Database storage is not encrypted",
+    Severity.HIGH,
+    TF,
+    ["aws_db_instance", "aws_rds_cluster"],
+    "Database files, snapshots and replicas are stored in plaintext, so information at rest is "
+    "readable by anyone who obtains the underlying storage.",
+)
+def database_encryption(resource: Resource, context: Context) -> Iterator[Hit]:
+    if off(resource.body.get("storage_encrypted")):
+        yield Hit("storage_encrypted is not true")

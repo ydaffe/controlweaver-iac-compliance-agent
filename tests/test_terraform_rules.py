@@ -78,3 +78,13 @@ def test_tf005_ignores_egress_rules():
 """
     assert "TF005" not in tf(egress)
     assert "TF005" in tf(egress.replace('"egress"', '"ingress"'))
+
+
+def db(line: str = "") -> set[str]:
+    return tf(f'resource "aws_db_instance" "d" {{\n engine = "postgres"\n {line}\n}}\n')
+
+
+def test_tf006_database_encryption():
+    assert "TF006" in db()
+    assert "TF006" not in db("storage_encrypted = true")
+    assert "TF006" not in db("storage_encrypted = var.encrypt")
