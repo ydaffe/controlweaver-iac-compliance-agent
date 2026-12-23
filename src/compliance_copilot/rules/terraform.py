@@ -192,3 +192,18 @@ def database_encryption(resource: Resource, context: Context) -> Iterator[Hit]:
 def database_public(resource: Resource, context: Context) -> Iterator[Hit]:
     if on(resource.body.get("publicly_accessible")):
         yield Hit("publicly_accessible = true")
+
+
+@rule(
+    "TF008",
+    "Database backups are kept for less than 7 days",
+    Severity.MEDIUM,
+    TF,
+    ["aws_db_instance", "aws_rds_cluster"],
+    "Short or missing backups mean user-level and system-level data may not be recoverable "
+    "after corruption or loss.",
+)
+def database_backups(resource: Resource, context: Context) -> Iterator[Hit]:
+    days = resource.body.get("backup_retention_period", 0)
+    if not is_unknown(days) and int(days) < 7:
+        yield Hit(f"backup_retention_period is {days}")

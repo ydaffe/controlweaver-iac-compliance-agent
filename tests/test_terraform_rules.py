@@ -93,3 +93,9 @@ def test_tf006_database_encryption():
 def test_tf007_public_database():
     assert "TF007" in db("publicly_accessible = true")
     assert "TF007" not in db()
+
+
+def test_tf008_database_backups():
+    assert "TF008" in db()
+    assert "TF008" in db("backup_retention_period = 1")
+    assert "TF008" not in db("backup_retention_period = 14")
