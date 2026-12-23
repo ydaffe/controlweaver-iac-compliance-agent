@@ -29,6 +29,9 @@ bedrock = ["langchain-aws>=1"]
 postgres = ["psycopg[binary]>=3.2", "pgvector>=0.3"]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
 
+[project.scripts]
+copilot = "compliance_copilot.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/compliance_copilot"]
 
