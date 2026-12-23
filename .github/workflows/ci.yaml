@@ -1,0 +1,72 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: {python: ["3.12", "3.13"]}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: {POSTGRES_PASSWORD: test}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}", cache: pip}
+      - run: pip install -e ".[dev,api,mcp,openai,postgres]"
+      - run: ruff check . && ruff format --check .
+      - run: mypy
+      - run: pytest -q
+        env:
+          COPILOT_TEST_DSN: postgresql://postgres:test@localhost:5432/postgres
+
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -e .
+      - name: Fail if any metric got worse
+        run: |
+          set -o pipefail
+          copilot eval | tee -a "$GITHUB_STEP_SUMMARY"
+
+  deploy-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - uses: hashicorp/setup-terraform@v3
+      - uses: azure/setup-helm@v4
+      - run: terraform -chdir=deploy/terraform fmt -check
+      - run: terraform -chdir=deploy/terraform init -backend=false
+      - run: terraform -chdir=deploy/terraform validate
+      - run: helm lint deploy/chart
+      - name: Scan the rendered chart with this project
+        run: |
+          pip install -e .
+          mkdir rendered
+          helm template copilot deploy/chart > rendered/chart.yaml
+          copilot scan rendered --fail-on low
+      - run: docker build -t compliance-copilot:ci .
+      - name: The image starts and answers
+        run: |
+          echo '[]' > tokens.json
+          docker run -d --name api --read-only --tmpfs /tmp -v api-data:/data -p 8080:8080 \
+            -v "$PWD/tokens.json:/etc/copilot/tokens.json:ro" \
+            -v "$PWD/examples:/workspace:ro" compliance-copilot:ci
+          curl --fail --retry 20 --retry-delay 2 --retry-all-errors localhost:8080/healthz \
+            || { docker logs api; exit 1; }
