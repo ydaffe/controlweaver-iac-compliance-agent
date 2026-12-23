@@ -80,3 +80,18 @@ def run_as_root(resource: Resource, context: Context) -> Iterator[Hit]:
             yield at(c, "runAsUser is 0")
         elif effective.get("runAsNonRoot") is not True and not user:
             yield at(c, "runAsNonRoot is not true")
+
+
+@rule(
+    "K8S003",
+    "Container allows privilege escalation",
+    Severity.HIGH,
+    K8S,
+    WORKLOADS,
+    "A process can gain more privileges than its parent, for example through a setuid binary, "
+    "which defeats least privilege.",
+)
+def privilege_escalation(resource: Resource, context: Context) -> Iterator[Hit]:
+    for c in containers(resource.body):
+        if security(c).get("allowPrivilegeEscalation") is not False:
+            yield at(c, "allowPrivilegeEscalation is not false")

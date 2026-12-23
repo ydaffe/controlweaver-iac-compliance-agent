@@ -48,3 +48,8 @@ def test_k8s002_run_as_root():
     assert "K8S002" not in k8s(pod(context("runAsNonRoot: true")))
     assert "K8S002" not in k8s(pod(spec="securityContext:\n  runAsNonRoot: true\n"))
     assert "K8S002" in k8s(pod(context("runAsUser: 0")))
+
+
+def test_k8s003_privilege_escalation():
+    assert "K8S003" in k8s(pod())
+    assert "K8S003" not in k8s(pod(context("allowPrivilegeEscalation: false")))
