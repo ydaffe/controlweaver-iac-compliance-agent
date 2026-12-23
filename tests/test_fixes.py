@@ -62,3 +62,45 @@ def test_a_model_cannot_silence_a_finding():
 def test_findings_without_a_template_go_to_a_person():
     result = fix(HARDCODED, "TF018", "main.tf", Platform.TERRAFORM)
     assert list(result.unfixed.values()) == ["needs a decision from a person"]
+
+
+DEPLOYMENT = """apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  template:
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1.2.3
+        securityContext:
+          privileged: true
+      - name: sidecar
+        image: example.com/side:1.0.0
+"""
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("K8S001", 1),
+        ("K8S002", 2),
+        ("K8S003", 2),
+        ("K8S004", 2),
+        ("K8S005", 2),
+        ("K8S011", 1),
+        ("K8S012", 2),
+    ],
+)
+def test_kubernetes_templates_pass_the_rescan(rule, expected):
+    result = fix(DEPLOYMENT, rule, "app.yaml", Platform.KUBERNETES)
+    assert (len(result.fixes), result.unfixed) == (expected, {})
+
+
+def test_fixes_to_one_file_build_on_each_other():
+    files = [SourceFile(path="app.yaml", platform=Platform.KUBERNETES, text=DEPLOYMENT)]
+    result = draft_fixes(files, scan_files(files).findings)
+    assert len(result.fixes) == 12
+    left = scan_files([files[0].model_copy(update={"text": result.changed["app.yaml"]})])
+    assert {f.rule_id for f in left.findings} == {"K8S008", "K8S016"}

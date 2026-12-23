@@ -89,3 +89,35 @@ TEMPLATES |= {
     "TF015": Template(_attribute("retention_in_days", "365")),
     "TF017": Template(_block("image_scanning_configuration", "scan_on_push = true")),
 }
+
+
+def _container(path: str, value: yaml.Value) -> Edit:
+    keys = ["securityContext", *path.split(".")]
+    return lambda text, address: yaml.set_in_container(text, address, keys, value)
+
+
+TEMPLATES |= {
+    "K8S001": Template(
+        _container("privileged", False), "Agents that manage the node may stop working."
+    ),
+    "K8S002": Template(
+        _container("runAsNonRoot", True),
+        "The container will not start if its image is built to run as root.",
+    ),
+    "K8S003": Template(_container("allowPrivilegeEscalation", False)),
+    "K8S004": Template(
+        _container("capabilities.drop", '["ALL"]'),
+        "Add back what the application needs, such as NET_BIND_SERVICE for ports below 1024.",
+    ),
+    "K8S005": Template(
+        _container("readOnlyRootFilesystem", True),
+        "Mount an emptyDir wherever the application writes, such as /tmp.",
+    ),
+    "K8S011": Template(
+        lambda text, address: yaml.set_in_pod(
+            text, address, ["automountServiceAccountToken"], False
+        ),
+        "Workloads that call the Kubernetes API need the token.",
+    ),
+    "K8S012": Template(_container("seccompProfile.type", "RuntimeDefault")),
+}
