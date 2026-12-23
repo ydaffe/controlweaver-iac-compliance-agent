@@ -111,3 +111,18 @@ def pipe_to_shell(resource: Resource, context: Context) -> Iterator[Hit]:
     for args, line in _select(resource, "RUN"):
         if PIPE_TO_SHELL.search(args):
             yield Hit("a download is piped straight to a shell", line=line)
+
+
+@rule(
+    "DKR006",
+    "Image exposes SSH",
+    Severity.MEDIUM,
+    DOCKER,
+    ["Dockerfile"],
+    "A remote login service in a container is an unnecessary port and service that adds a way "
+    "in without adding needed functionality.",
+)
+def exposes_ssh(resource: Resource, context: Context) -> Iterator[Hit]:
+    for args, line in _select(resource, "EXPOSE"):
+        if "22" in [p.split("/")[0] for p in args.split()]:
+            yield Hit("EXPOSE 22", line=line)

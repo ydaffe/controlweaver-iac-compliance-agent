@@ -40,3 +40,8 @@ def test_dkr004_remote_add():
 def test_dkr005_pipe_to_shell():
     assert "DKR005" in docker(BASE + "RUN curl -fsSL https://x.example/i.sh | bash\n")
     assert "DKR005" not in docker(BASE + "RUN curl -o a.sh https://x.example/i.sh\n")
+
+
+def test_dkr006_exposes_ssh():
+    assert "DKR006" in docker(BASE + "EXPOSE 8080 22/tcp\n")
+    assert "DKR006" not in docker(BASE + "EXPOSE 2222\n")
