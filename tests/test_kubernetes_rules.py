@@ -1,0 +1,43 @@
+from textwrap import indent
+
+from helpers import k8s, scan_text
+
+
+def pod(container: str = "", spec: str = "") -> str:
+    return (
+        "apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\nspec:\n"
+        + indent(spec, "  ")
+        + "  containers:\n  - name: app\n    image: example.com/app:1.2.3\n"
+        + indent(container, "    ")
+    )
+
+
+def context(line: str) -> str:
+    return f"securityContext:\n  {line}\n"
+
+
+def test_k8s001_privileged():
+    assert "K8S001" in k8s(pod(context("privileged: true")))
+    assert "K8S001" not in k8s(pod())
+
+
+def test_findings_point_at_the_container():
+    finding = next(
+        f for f in scan_text(pod(context("privileged: true")), "a.yaml") if f.rule_id == "K8S001"
+    )
+    assert (finding.address, finding.line) == ("Pod.web/container/app", 7)
+
+
+def test_cronjob_containers_are_checked():
+    text = """apiVersion: batch/v1
+kind: CronJob
+metadata: {name: nightly}
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - {name: a, image: "x:1", securityContext: {privileged: true}}
+"""
+    assert "K8S001" in k8s(text)
