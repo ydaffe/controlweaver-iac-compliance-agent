@@ -1,5 +1,6 @@
 import json
 import subprocess
+from pathlib import Path
 
 import httpx
 import pytest
@@ -56,7 +57,7 @@ def test_refuses_when_the_code_moved_on(state, tmp_path):
 
 def test_writes_files(state, tmp_path):
     result = write_files(state, tmp_path / "out")
-    assert open(result["patch"]).read() == "p\n"
+    assert Path(result["patch"]).read_text() == "p\n"
 
 
 def test_opens_a_draft_pull_request(state, tmp_path):
