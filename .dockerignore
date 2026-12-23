@@ -1,0 +1,8 @@
+.git
+.venv
+.copilot
+**/__pycache__
+**/.*_cache
+deploy
+docs
+tests
