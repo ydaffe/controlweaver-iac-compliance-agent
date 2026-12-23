@@ -22,7 +22,7 @@ def test_wrong_answers_lower_the_score():
 
 
 def test_offline_agent_only_gives_grounded_answers():
-    mapping, fixes = score_agent()
+    mapping, fixes, _ = score_agent()
     assert mapping.rules == len(RULES)
     assert mapping.grounded == 1
     assert fixes.rejected == 0

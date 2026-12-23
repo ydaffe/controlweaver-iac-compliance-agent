@@ -12,7 +12,7 @@ from importlib.resources import files
 from langgraph.checkpoint.memory import MemorySaver
 from pydantic import BaseModel
 
-from ..agent.graph import Search, build
+from ..agent.graph import RunState, Search, build
 from ..agent.schema import Assessment
 from ..agent.tool_loop import ToolLoopAssessor
 from ..catalog import load_catalog
@@ -59,7 +59,7 @@ def score_mapping(assessments: list[Assessment]) -> MappingScore:
 
 def score_agent(
     assessor: ToolLoopAssessor | None = None, search: Search | None = None
-) -> tuple[MappingScore, FixScore]:
+) -> tuple[MappingScore, FixScore, RunState]:
     """Run the real agent over the vulnerable corpus, up to the approval step."""
     graph = build(
         load_catalog(),
@@ -74,8 +74,9 @@ def score_agent(
     )
     fixes = FixResult(**state["fixes"])
     total = len(state["scan"]["findings"])
-    return score_mapping([Assessment(**a) for a in state["assessments"]]), FixScore(
+    fix_score = FixScore(
         findings=total,
         fixed=round(len(fixes.fixes) / total, 3),
         rejected=sum(reason.startswith("rejected") for reason in fixes.unfixed.values()),
     )
+    return score_mapping([Assessment(**a) for a in state["assessments"]]), fix_score, state

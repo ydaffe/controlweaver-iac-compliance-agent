@@ -1,0 +1,17 @@
+{
+  "detection.precision": 1.0,
+  "detection.recall": 1.0,
+  "mapping.first_correct": 0.925,
+  "mapping.any_correct": 1.0,
+  "mapping.precision": 0.633,
+  "mapping.grounded": 1.0,
+  "fixes.fixed": 0.475,
+  "retrieval.dev.hit_at_5": 1.0,
+  "retrieval.dev.recall_at_10": 0.867,
+  "retrieval.dev.mrr": 0.913,
+  "retrieval.dev.ndcg_at_10": 0.781,
+  "retrieval.test.hit_at_5": 1.0,
+  "retrieval.test.recall_at_10": 0.837,
+  "retrieval.test.mrr": 0.851,
+  "retrieval.test.ndcg_at_10": 0.75
+}

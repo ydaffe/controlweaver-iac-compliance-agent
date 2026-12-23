@@ -122,6 +122,29 @@ def audit() -> None:
     print(f"{len(log.entries())} entries, chain intact")
 
 
+@app.command("eval")
+def evaluate(
+    model: str = "offline",
+    judge: Annotated[str, typer.Option(help="Model that judges explanations")] = "",
+    record: Annotated[bool, typer.Option(help="Save the results as the baseline")] = False,
+) -> None:
+    """Run the evals and fail if anything got worse."""
+    from .evals import suite
+
+    results = suite.run(model, judge)
+    baseline = suite.load_baseline() if suite.BASELINE.exists() else {}
+    print("| metric | baseline | now |\n|---|---|---|")
+    for name, value in results.items():
+        print(f"| {name} | {baseline.get(name, '')} | {value:.3f} |")
+    if record:
+        suite.BASELINE.write_text(json.dumps(results, indent=2) + "\n", "utf-8")
+        return
+    if problems := suite.regressions(results, baseline):
+        print("\nRegressions:\n- " + "\n- ".join(problems))
+        raise typer.Exit(1)
+    print("\nNo regressions")
+
+
 def main() -> None:
     try:
         app()
