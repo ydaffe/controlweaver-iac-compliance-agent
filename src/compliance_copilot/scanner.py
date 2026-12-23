@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -24,13 +25,26 @@ class ScanResult(BaseModel):
     resources: int
 
 
+PARSERS = {
+    Platform.TERRAFORM: terraform.parse,
+    Platform.KUBERNETES: kubernetes.parse,
+    Platform.DOCKERFILE: dockerfile.parse,
+}
+
+
+@lru_cache(maxsize=2048)
+def _parse_cached(platform: Platform, path: str, text: str) -> tuple[Resource, ...]:
+    return tuple(PARSERS[platform](path, text))
+
+
 def _parse(file: SourceFile) -> list[Resource]:
-    parser = {
-        Platform.TERRAFORM: terraform.parse,
-        Platform.KUBERNETES: kubernetes.parse,
-        Platform.DOCKERFILE: dockerfile.parse,
-    }[file.platform]
-    return parser(file.path, file.text)
+    """Verifying a fix rescans everything, but only one file has changed since the last scan."""
+    return [r.model_copy() for r in _parse_cached(file.platform, file.path, file.text)]
+
+
+@lru_cache(maxsize=256)
+def _variables(texts: tuple[str, ...]) -> dict[str, Any]:
+    return variables.collect(list(texts))
 
 
 def _resolve_variables(files: list[SourceFile], resources: list[Resource]) -> None:
@@ -39,7 +53,7 @@ def _resolve_variables(files: list[SourceFile], resources: list[Resource]) -> No
     for file in files:
         if file.platform is Platform.TERRAFORM:
             texts[str(PurePosixPath(file.path).parent)].append(file.text)
-    values: dict[str, dict[str, Any]] = {d: variables.collect(t) for d, t in texts.items()}
+    values: dict[str, dict[str, Any]] = {d: _variables(tuple(t)) for d, t in texts.items()}
     for resource in resources:
         if resource.platform is Platform.TERRAFORM:
             directory = str(PurePosixPath(resource.path).parent)
