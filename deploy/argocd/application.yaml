@@ -1,0 +1,18 @@
+# GitOps: Argo CD keeps the cluster equal to this repository. Set repoURL to your fork.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: compliance-copilot
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/YOUR_ACCOUNT/YOUR_REPOSITORY
+    targetRevision: main
+    path: deploy/chart
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: compliance-copilot
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
