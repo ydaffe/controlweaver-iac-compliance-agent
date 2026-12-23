@@ -29,7 +29,7 @@ openai = ["langchain-openai>=1"]
 anthropic = ["langchain-anthropic>=1"]
 bedrock = ["langchain-aws>=1"]
 postgres = ["psycopg[binary]>=3.2", "pgvector>=0.3"]
-dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
+dev = ["pytest>=8", "ruff>=0.17.8", "mypy>=1.13"]
 
 [project.scripts]
 copilot = "compliance_copilot.cli:main"
