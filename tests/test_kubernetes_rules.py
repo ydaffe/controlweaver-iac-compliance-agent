@@ -91,3 +91,14 @@ def test_k8s009_image_tag():
     assert "K8S009" in with_image("nginx:latest")
     assert "K8S009" not in with_image("nginx:1.27.3")
     assert "K8S009" not in with_image("nginx@sha256:" + "a" * 64)
+
+
+def test_k8s010_literal_secret():
+    literal = "env:\n- name: DB_PASSWORD\n  value: s3cr3t-value\n"
+    reference = (
+        "env:\n- name: DB_PASSWORD\n  valueFrom:\n    secretKeyRef: {name: db, key: password}\n"
+    )
+    assert "K8S010" in k8s(pod(literal))
+    assert "K8S010" not in k8s(pod(reference))
+    assert "K8S010" not in k8s(pod("env:\n- name: LOG_LEVEL\n  value: debug\n"))
+    assert "s3cr3t" not in "".join(f.model_dump_json() for f in scan_text(pod(literal), "a.yaml"))

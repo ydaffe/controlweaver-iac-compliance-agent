@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -196,3 +197,28 @@ def image_tag(resource: Resource, context: Context) -> Iterator[Hit]:
         image = str(c.get("image", ""))
         if image and mutable_tag(image):
             yield at(c, f"image is {image}")
+
+
+SECRET_NAME = re.compile(
+    r"(PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY)$", re.IGNORECASE
+)
+
+
+@rule(
+    "K8S010",
+    "Secret is written into the manifest",
+    Severity.CRITICAL,
+    K8S,
+    WORKLOADS,
+    "An unencrypted static authenticator is stored in the manifest, where everyone with read "
+    "access to the repository or the cluster can see it.",
+)
+def literal_secret(resource: Resource, context: Context) -> Iterator[Hit]:
+    for c in containers(resource.body):
+        for env in c.get("env") or []:
+            if isinstance(env, dict) and env.get("value") and SECRET_NAME.search(str(env["name"])):
+                yield Hit(
+                    f"env {env['name']} has a literal value",
+                    part=f"container/{c.get('name', 'unnamed')}/env/{env['name']}",
+                    line=env.lc.line + 1 if hasattr(env, "lc") else None,
+                )
