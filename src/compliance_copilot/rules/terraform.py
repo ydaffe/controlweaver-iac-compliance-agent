@@ -376,3 +376,19 @@ def ecr_scanning(resource: Resource, context: Context) -> Iterator[Hit]:
     config = blocks(resource.body, "image_scanning_configuration")
     if all(off(c.get("scan_on_push")) for c in config):
         yield Hit("scan_on_push is not true")
+
+
+@rule(
+    "TF018",
+    "Password is hardcoded",
+    Severity.CRITICAL,
+    TF,
+    ["aws_db_instance", "aws_rds_cluster", "aws_redshift_cluster", "aws_docdb_cluster"],
+    "An unencrypted static authenticator is stored in source code, where everyone with "
+    "repository access, and every old commit, can reveal it.",
+)
+def hardcoded_password(resource: Resource, context: Context) -> Iterator[Hit]:
+    for key in ("password", "master_password"):
+        value = resource.body.get(key)
+        if isinstance(value, str) and value and not is_unknown(value):
+            yield Hit(f"{key} is a literal value")  # never copy the value into the report

@@ -199,3 +199,15 @@ def test_tf017_ecr_scanning():
     repo = 'resource "aws_ecr_repository" "r" {\n name = "r"\n %s\n}\n'
     assert "TF017" in tf(repo % "")
     assert "TF017" not in tf(repo % "image_scanning_configuration {\n  scan_on_push = true\n }")
+
+
+def test_tf018_hardcoded_password():
+    assert "TF018" in db('password = "hunter2-literal"')
+    assert "TF018" not in db("password = var.db_password")
+
+
+def test_tf018_does_not_leak_the_password():
+    from helpers import scan_text
+
+    text = 'resource "aws_db_instance" "d" {\n password = "hunter2-literal"\n}\n'
+    assert "hunter2" not in "".join(f.model_dump_json() for f in scan_text(text, "main.tf"))
