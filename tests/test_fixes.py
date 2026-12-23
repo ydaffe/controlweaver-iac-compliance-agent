@@ -1,3 +1,5 @@
+import subprocess
+
 import pytest
 
 from compliance_copilot.discovery import SourceFile
@@ -115,3 +117,14 @@ def test_dockerfile_user_goes_before_the_entrypoint():
 def test_an_explicit_root_user_is_left_to_a_person():
     result = fix("FROM a:1\nUSER root\n", "DKR001", "Dockerfile", Platform.DOCKERFILE)
     assert result.fixes == []
+
+
+@pytest.mark.parametrize("ending", ["", "\n"])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_git_accepts_the_patch(tmp_path, ending, newline):
+    text = ('resource "aws_kms_key" "k" {\n  description = "k"\n}' + ending).replace("\n", newline)
+    (tmp_path / "main.tf").write_bytes(text.encode())
+    result = fix(text, "TF011", "main.tf", Platform.TERRAFORM)
+    subprocess.run(["git", "init", "-q", "."], cwd=tmp_path, check=True)
+    subprocess.run(["git", "apply", "-"], cwd=tmp_path, input=result.patch.encode(), check=True)
+    assert (tmp_path / "main.tf").read_bytes().decode() == result.changed["main.tf"]

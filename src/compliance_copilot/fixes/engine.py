@@ -34,7 +34,8 @@ ModelFixer = Callable[[Finding, str], str | None]
 
 
 def unified_diff(before: dict[str, str], after: dict[str, str]) -> str:
-    parts = []
+    """A patch that `git apply` accepts, including for files with no final newline."""
+    parts: list[str] = []
     for path in sorted(after):
         if before[path] != after[path]:
             parts += difflib.unified_diff(
@@ -43,7 +44,16 @@ def unified_diff(before: dict[str, str], after: dict[str, str]) -> str:
                 f"a/{path}",
                 f"b/{path}",
             )
-    return "".join(part if part.endswith("\n") else part + "\n" for part in parts)
+    return "".join(
+        part if part.endswith("\n") else f"{part}\n\\ No newline at end of file\n" for part in parts
+    )
+
+
+def _match_newlines(old: str, new: str) -> str:
+    """Editors work with plain lines. Restore the file's own line endings."""
+    if "\r\n" in old:
+        new = new.replace("\r\n", "\n").replace("\n", "\r\n")
+    return new if old.endswith("\n") else new.rstrip("\r\n")
 
 
 def _rejection(files: dict[str, SourceFile], finding: Finding, new_text: str) -> str | None:
@@ -85,6 +95,7 @@ def draft_fixes(
         if new_text is None:
             unfixed[finding.id] = "needs a decision from a person"
             continue
+        new_text = _match_newlines(text, new_text)
         if reason := _rejection(current, finding, new_text):
             unfixed[finding.id] = f"rejected: {reason}"
             continue
