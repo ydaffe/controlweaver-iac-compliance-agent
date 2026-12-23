@@ -113,3 +113,16 @@ def test_k8s012_seccomp():
     assert "K8S012" in k8s(pod())
     assert "K8S012" not in k8s(pod(context("seccompProfile: {type: RuntimeDefault}")))
     assert "K8S012" in k8s(pod(context("seccompProfile: {type: Unconfined}")))
+
+
+def test_k8s013_rbac_wildcard():
+    role = """apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: r}
+rules:
+- apiGroups: ["*"]
+  resources: ["%s"]
+  verbs: ["%s"]
+"""
+    assert "K8S013" in k8s(role % ("*", "*"))
+    assert "K8S013" not in k8s(role % ("pods", "get"))

@@ -253,3 +253,19 @@ def seccomp(resource: Resource, context: Context) -> Iterator[Hit]:
         profile = security(c).get("seccompProfile") or pod_level
         if profile.get("type") not in ("RuntimeDefault", "Localhost"):
             yield at(c, "seccompProfile is not RuntimeDefault or Localhost")
+
+
+@rule(
+    "K8S013",
+    "RBAC role grants every permission",
+    Severity.CRITICAL,
+    K8S,
+    ["Role", "ClusterRole"],
+    "Any account bound to this role can perform every action on every resource, which is "
+    "administrative privilege rather than the access needed for a task.",
+)
+def rbac_wildcard(resource: Resource, context: Context) -> Iterator[Hit]:
+    for entry in resource.body.get("rules") or []:
+        if "*" in (entry.get("verbs") or []) and "*" in (entry.get("resources") or []):
+            yield Hit('rule with verbs "*" and resources "*"')
+            return
