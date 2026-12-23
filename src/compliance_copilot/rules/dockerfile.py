@@ -93,3 +93,21 @@ def remote_add(resource: Resource, context: Context) -> Iterator[Hit]:
             yield Hit(
                 "ADD from a URL without --checksum", part=f"line/{args.split()[0]}", line=line
             )
+
+
+PIPE_TO_SHELL = re.compile(r"\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(ba|z|da)?sh\b")
+
+
+@rule(
+    "DKR005",
+    "Downloaded script is piped to a shell",
+    Severity.HIGH,
+    DOCKER,
+    ["Dockerfile"],
+    "Code from the internet runs during the build without any integrity verification or "
+    "signature check.",
+)
+def pipe_to_shell(resource: Resource, context: Context) -> Iterator[Hit]:
+    for args, line in _select(resource, "RUN"):
+        if PIPE_TO_SHELL.search(args):
+            yield Hit("a download is piped straight to a shell", line=line)
