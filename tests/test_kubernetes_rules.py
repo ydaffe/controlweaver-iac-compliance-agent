@@ -59,3 +59,8 @@ def test_k8s004_capabilities():
     assert "K8S004" in k8s(pod())
     assert "K8S004" in k8s(pod(context('capabilities: {drop: ["NET_RAW"]}')))
     assert "K8S004" not in k8s(pod(context('capabilities: {drop: ["ALL"]}')))
+
+
+def test_k8s005_writable_root():
+    assert "K8S005" in k8s(pod())
+    assert "K8S005" not in k8s(pod(context("readOnlyRootFilesystem: true")))

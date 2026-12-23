@@ -111,3 +111,18 @@ def capabilities(resource: Resource, context: Context) -> Iterator[Hit]:
         dropped = (security(c).get("capabilities") or {}).get("drop") or []
         if "ALL" not in [str(d).upper() for d in dropped]:
             yield at(c, "capabilities.drop does not include ALL")
+
+
+@rule(
+    "K8S005",
+    "Container file system is writable",
+    Severity.MEDIUM,
+    K8S,
+    WORKLOADS,
+    "An attacker can change software inside the running container, and unauthorized changes to "
+    "that software would not be prevented.",
+)
+def writable_root(resource: Resource, context: Context) -> Iterator[Hit]:
+    for c in containers(resource.body):
+        if security(c).get("readOnlyRootFilesystem") is not True:
+            yield at(c, "readOnlyRootFilesystem is not true")
