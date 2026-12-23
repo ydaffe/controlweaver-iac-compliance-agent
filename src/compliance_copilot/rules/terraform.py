@@ -94,7 +94,7 @@ def public_acl(resource: Resource, context: Context) -> Iterator[Hit]:
 
 @rule(
     "TF003",
-    "S3 bucket is not encrypted with a customer-managed key",
+    "S3 bucket is not encrypted with KMS",
     Severity.MEDIUM,
     TF,
     ["aws_s3_bucket"],
