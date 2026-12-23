@@ -144,3 +144,20 @@ def test_k8s015_ingress_tls():
     ingress = "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: {name: i}\nspec:\n  %s\n"
     assert "K8S015" in k8s(ingress % "rules: []")
     assert "K8S015" not in k8s(ingress % "tls: [{hosts: [a.example], secretName: t}]")
+
+
+def test_k8s016_network_policy():
+    policy = """---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny, namespace: %s}
+spec: {podSelector: {}}
+"""
+    assert "K8S016" in k8s(pod())
+    assert "K8S016" in k8s(pod() + policy % "other")
+    assert "K8S016" not in k8s(pod() + policy % "default")
+
+
+def test_k8s016_reports_a_namespace_once():
+    two = pod() + "---\n" + pod().replace("name: web", "name: api")
+    assert [f.rule_id for f in scan_text(two, "a.yaml")].count("K8S016") == 1

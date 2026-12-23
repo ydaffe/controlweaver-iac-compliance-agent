@@ -297,3 +297,30 @@ def cluster_admin(resource: Resource, context: Context) -> Iterator[Hit]:
 def ingress_tls(resource: Resource, context: Context) -> Iterator[Hit]:
     if not (resource.body.get("spec") or {}).get("tls"):
         yield Hit("spec.tls is not set")
+
+
+def _namespace(body: Any) -> str:
+    return str((body.get("metadata") or {}).get("namespace", "default"))
+
+
+@rule(
+    "K8S016",
+    "Namespace has no network policy",
+    Severity.MEDIUM,
+    K8S,
+    WORKLOADS,
+    "Every pod can talk to every other pod. Nothing enforces which information flows are "
+    "allowed between workloads or controls communications at internal boundaries.",
+)
+def network_policy(resource: Resource, context: Context) -> Iterator[Hit]:
+    """Reported once per namespace and file, on its first workload."""
+    here = _namespace(resource.body)
+    if any(_namespace(p.body) == here for p in context.of_type("NetworkPolicy")):
+        return
+    peers = [
+        r
+        for r in context.of_type(*WORKLOADS)
+        if r.path == resource.path and _namespace(r.body) == here
+    ]
+    if peers and peers[0] is resource:
+        yield Hit(f"no NetworkPolicy found for namespace {here}", part=f"namespace/{here}")
