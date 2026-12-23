@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 from ..models import Platform, Resource, Severity
 from .base import Context, Hit, rule
+from .kubernetes import mutable_tag
 
 DOCKER = Platform.DOCKERFILE
 
@@ -35,3 +36,23 @@ def root_user(resource: Resource, context: Context) -> Iterator[Hit]:
         yield Hit("the final stage has no USER instruction")
     elif user[0] in ("root", "0"):
         yield Hit(f"USER is {user[0]}", line=user[1])
+
+
+@rule(
+    "DKR002",
+    "Base image tag can change",
+    Severity.MEDIUM,
+    DOCKER,
+    ["Dockerfile"],
+    "Two builds of the same commit can contain different software, so the result no longer "
+    "matches a known baseline configuration.",
+)
+def base_image_tag(resource: Resource, context: Context) -> Iterator[Hit]:
+    stages = {"scratch"}
+    for args, line in _select(resource, "FROM"):
+        words = [w for w in args.split() if not w.startswith("--")]
+        image = words[0]
+        if image not in stages and "$" not in image and mutable_tag(image):
+            yield Hit(f"FROM {image}", part=f"from/{image}", line=line)
+        if len(words) == 3 and words[1].upper() == "AS":
+            stages.add(words[2])

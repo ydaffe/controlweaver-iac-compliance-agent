@@ -11,3 +11,13 @@ def test_dkr001_root_user():
 
 def test_dkr001_user_does_not_carry_across_stages():
     assert "DKR001" in docker(BASE + "USER app\nFROM alpine:3.21\n")
+
+
+def test_dkr002_base_image_tag():
+    assert "DKR002" in docker("FROM python\n")
+    assert "DKR002" in docker("FROM --platform=linux/amd64 python:latest\n")
+    assert "DKR002" not in docker(BASE)
+
+
+def test_dkr002_ignores_earlier_stages():
+    assert "DKR002" not in docker("FROM golang:1.23.4 AS build\nFROM build\n")
