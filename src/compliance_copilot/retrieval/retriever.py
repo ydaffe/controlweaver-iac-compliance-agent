@@ -12,6 +12,7 @@ from ..catalog import Catalog, Control, load_catalog
 from .bm25 import BM25
 from .chunks import Strategy, chunk_catalog
 from .embed import Embedder, LsaEmbedder
+from .rerank import rerank
 from .store import MemoryStore, VectorStore
 from .vocabulary import translate
 
@@ -64,8 +65,10 @@ class Retriever:
         embedder: Embedder | None = None,
         store: VectorStore | None = None,
         use_vocabulary: bool = True,
+        use_rerank: bool = True,
     ) -> None:
         self.catalog, self.mode, self.use_vocabulary = catalog, mode, use_vocabulary
+        self.use_rerank = use_rerank
         self.chunks = chunk_catalog(catalog, strategy)
         texts = [c.text for c in self.chunks]
         self.bm25 = BM25(texts)
@@ -89,7 +92,8 @@ class Retriever:
         rankings = self._rankings(query)
         if self.use_vocabulary and (terms := translate(query)):
             rankings += self._rankings(terms)
-        return fuse(rankings)
+        fused = fuse(rankings)
+        return rerank(fused, self.catalog) if self.use_rerank else fused
 
     def search(self, query: str, k: int = 8) -> list[Evidence]:
         return [Evidence.of(self.catalog.controls[i], s) for i, s in self.rank(query)[:k]]
