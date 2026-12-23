@@ -1,0 +1,25 @@
+image:
+  repository: compliance-copilot
+  tag: "0.1.0"
+
+# offline, gateway:<model>, anthropic:<model>, openai:<model> or bedrock:<model>
+model: offline
+gatewayUrl: ""
+gatewaySecret: "" # Secret with a `key` entry
+
+# Secret with a `tokens.json` entry. See compliance_copilot/auth.py.
+tokensSecret: compliance-copilot-tokens
+
+# An existing PersistentVolumeClaim that holds the code to scan.
+workspaceClaim: compliance-copilot-workspace
+
+stateSize: 2Gi
+
+serviceAccountAnnotations: {}
+
+# Only pods with this label in the same namespace may call the API.
+clientLabel: compliance-copilot-client
+
+resources:
+  requests: {cpu: 250m, memory: 512Mi}
+  limits: {memory: 1Gi}

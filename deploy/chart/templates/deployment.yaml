@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels: {app.kubernetes.io/name: {{ .Release.Name }}}
+spec:
+  replicas: 1 # runs are stored in SQLite on one volume
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: {{ .Release.Name }}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: {{ .Release.Name }}}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: COPILOT_MODEL, value: {{ .Values.model | quote }}}
+            {{- if .Values.gatewayUrl }}
+            - {name: COPILOT_GATEWAY_URL, value: {{ .Values.gatewayUrl | quote }}}
+            {{- end }}
+            {{- if .Values.gatewaySecret }}
+            - name: COPILOT_GATEWAY_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.gatewaySecret }}, key: key}
+            {{- end }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: state, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+            - {name: tokens, mountPath: /etc/copilot, readOnly: true}
+            - {name: workspace, mountPath: /workspace, readOnly: true}
+      volumes:
+        - name: state
+          persistentVolumeClaim: {claimName: {{ .Release.Name }}-state}
+        - name: tmp
+          emptyDir: {}
+        - name: tokens
+          secret: {secretName: {{ .Values.tokensSecret }}}
+        - name: workspace
+          persistentVolumeClaim: {claimName: {{ .Values.workspaceClaim }}, readOnly: true}
