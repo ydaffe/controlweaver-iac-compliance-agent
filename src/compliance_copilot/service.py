@@ -12,7 +12,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 from pydantic import BaseModel
 
-from .agent.graph import RunState, build
+from .agent.graph import RunState, Search, build
 from .agent.model_fixer import ModelFixer
 from .agent.tool_loop import ToolLoopAssessor
 from .audit import AuditLog
@@ -26,6 +26,7 @@ from .retrieval.retriever import default_retriever
 class Settings(BaseModel):
     state_dir: Path = Path(".copilot")
     model: str = OFFLINE
+    controls_mcp: str = ""  # MCP server to search instead of the built-in catalog
     publish_to: str = "files"  # files, branch or pull_request
     github_repository: str = ""
     allow_self_approval: bool = False
@@ -59,7 +60,11 @@ class Service:
         self.audit = AuditLog(settings.state_dir / "audit.jsonl")
         connection = sqlite3.connect(settings.state_dir / "runs.db", check_same_thread=False)
         model = load_model(settings.model)
-        search = default_retriever().search
+        search: Search = default_retriever().search
+        if settings.controls_mcp:
+            from .mcp_client import McpSearch
+
+            search = McpSearch(settings.controls_mcp)
         self.graph = build(
             load_catalog(),
             search,
