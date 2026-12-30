@@ -1,11 +1,11 @@
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN python -m venv /venv \
     && /venv/bin/pip install --no-cache-dir ".[api,mcp,openai,anthropic,bedrock,postgres]"
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 # git creates the fix branches
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
